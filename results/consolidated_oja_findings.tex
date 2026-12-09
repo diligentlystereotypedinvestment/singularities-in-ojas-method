@@ -1,0 +1,377 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,tabularx,longtable,array,microtype,xcolor,fancyhdr,needspace}
+\usepackage[colorlinks=true,linkcolor=teal!65!black,urlcolor=teal!65!black]{hyperref}
+\definecolor{ink}{HTML}{183C46}
+\definecolor{muted}{HTML}{54636B}
+\hypersetup{pdftitle={Consolidated findings on singularities of Oja's method},pdfsubject={Comparison of Opus 5.5, Astra 6.2, and 4 Neon}}
+\makeatletter
+\newcommand{\localhref}[2]{\hyper@linkurl{#2}{#1}}
+\newcommand{\urlpct}{\@percentchar}
+\makeatother
+\newcommand{\Opus}{}
+\newcommand{\Astra}{}
+\newcommand{\Neon}{}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Gr}{\mathrm{Gr}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\QR}{\mathrm{QR}}
+\newcommand{\KR}{\mathrm{KR}}
+\newcommand{\OR}{\mathrm{OR}}
+\newcounter{finding}
+\newcommand{\finding}[3]{\Needspace{5\baselineskip}\refstepcounter{finding}\par\medskip\noindent{\large\bfseries\color{ink}\thefinding. #1}\par\nopagebreak\noindent{\small\color{muted}#2 \enspace\textbar\enspace #3}\par\nopagebreak\smallskip}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\lhead{\small\color{muted}Oja's method near singularities}\rhead{\small\color{muted}Consolidated findings}\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\begin{document}
+{\small\bfseries\color{muted} RESEARCH SYNTHESIS \hfill 8 December 2026}\par
+\vspace{8pt}
+{\huge\bfseries\color{ink} Singularities of Oja's method\par}
+{\Large Consolidated findings across three reports\par}
+\vspace{8pt}\hrule\vspace{8pt}
+\textbf{36 distinct results, grouped by mechanism and mathematical scope.} The three reports investigate what determines stochastic optimization when the PCA loss landscape becomes singular. The first and third principally analyze small-step diffusion and geometry; the second establishes exact discrete-time effects that are invisible to the leading diffusion.
+
+\section*{Source reports}
+The model names below are the requested labels. Each name throughout this document links directly to the corresponding local file on Vincent's computer.
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.17\linewidth}Y@{}}
+\toprule
+\Opus & \emph{Oja's method at a singularity}: slow diffusion, fourth cumulants, stationary laws and algorithm variants.\\[4pt]
+\Astra & \emph{Which direction does Oja's method select near an eigenvalue collision?}: exact finite-step selection, higher moments, reversals and displaced singularities.\\[4pt]
+\Neon & \emph{Singularities of Oja's method on the Grassmannian}: higher-rank geometry, Pl\"ucker coordinates, saddle escape and ambient dynamics.\\
+\bottomrule
+\end{tabularx}
+
+
+\textit{Scope.} This is a deduplicated synthesis, not an independent verification of every proof, experiment, or publication-priority claim. Exact results, diffusion limits, perturbative approximations, and numerical evidence are distinguished. Local links depend on the files existing at the supplied paths and the PDF viewer permitting local-file access.
+
+\section*{Comparison at a glance}
+{\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.11}
+\begin{longtable}{@{}p{0.55\linewidth}ccc@{}}
+\toprule Research finding & \Opus & \Astra & \Neon\\\midrule\endfirsthead
+\toprule Research finding & \Opus & \Astra & \Neon\\\midrule\endhead
+Geometry of degenerate PCA minima & $\checkmark$ & $\checkmark$ & $\checkmark$\\
+Exact deterministic dynamics & $\checkmark$ & $\checkmark$ & $\checkmark$\\
+Fast/slow timescales & $\checkmark$ & $\checkmark$ & $\checkmark$\\
+Fourth-moment slow diffusion & $\checkmark$ & Special case & $\checkmark$\\
+Decoupling from transverse fluctuations & $\checkmark$ & Related & $\checkmark$\\
+QR vs. original Oja vs. Krasulina & $\checkmark$ & -- & $\checkmark$\\
+Exact limiting stationary density in 2D & $\checkmark$ & -- & Special case\\
+Higher-dimensional perturbative density & $\checkmark$ & -- & --\\
+Gaussian Bingham crossover & $\checkmark$ & -- & --\\
+Exact finite-step orientation & -- & $\checkmark$ & --\\
+Selection of a lower-variance direction & -- & $\checkmark$ & --\\
+Arbitrary learning-rate reversals & -- & $\checkmark$ & --\\
+High-order moment matching & -- & $\checkmark$ & --\\
+Displaced algorithmic singularity & -- & $\checkmark$ & --\\
+Delayed directional selection & -- & $\checkmark$ & --\\
+Irreversibility at uniform stationarity & -- & $\checkmark$ & Open question$^*$\\
+Higher-angular-harmonic interactions & -- & $\checkmark$ & --\\
+Sample-dependent step correction & -- & $\checkmark$ & --\\
+Noise-free points and one-hot data & $\checkmark$ & -- & $\checkmark$\\
+Decreasing-step phase transition & $\checkmark$ & -- & $\checkmark$\\
+Grassmannian diffusion & $\checkmark$ & -- & $\checkmark$\\
+Hypersimplex and moment map & -- & -- & $\checkmark$\\
+Exact Pl\"ucker linearization & -- & -- & $\checkmark$\\
+Schubert-stratified saddle escape & -- & -- & $\checkmark$\\
+Overparameterized kernel freezing & -- & -- & $\checkmark$\\
+Ambient equilibrium variety & -- & -- & $\checkmark$\\
+Autoencoder singularities and LLC & -- & -- & $\checkmark$\\
+\bottomrule
+\end{longtable}
+$^*$The open question concerns general higher-dimensional limiting diffusions, not the discrete planar chain.}
+
+\Needspace{8\baselineskip}
+\section{Geometry and deterministic dynamics}
+\finding{Eigenvalue degeneracy produces a Morse--Bott manifold of minima}{\Opus, \Astra, \Neon}{Exact geometry}
+If the top eigenvalue $\lambda$ has multiplicity $m$ and eigenspace $E$, the rank-one optimum set is $\Gamma=S(E)\cong S^{m-1}$, or $\mathbb{RP}^{m-1}$ after identifying opposite vectors. Rank-$k$ PCA with $k<m$ has $\Gamma_k=\Gr(k,E)$. The loss Hessian vanishes tangentially and has positive normal eigenvalues $\lambda-\lambda_j$. The Morse--Bott learning coefficient for rank one is $(d-m)/2$ rather than $(d-1)/2$. The loss and loss-based Gibbs measures have no preference within the degenerate eigenspace.
+
+\finding{Deterministic Oja cannot select among degenerate minima}{\Opus, \Astra, \Neon}{Exact dynamics}
+For normalized rank-one Oja,
+\[w(t)=\frac{e^{t\Sigma}w_0}{\|e^{t\Sigma}w_0\|}\longrightarrow \Phi(w_0)=\frac{P_Ew_0}{\|P_Ew_0\|},\qquad P_Ew_0\ne0.\]
+In the plane, $\tan\theta(t)=e^{-\Delta t}\tan\theta(0)$ where $\Delta$ is the eigengap. At a tie every initial line is stationary. For subspaces, $\mathcal V(t)=e^{t\Sigma}\mathcal V_0$. Selection among tied minima must therefore come from stochastic or algorithmic effects rather than deterministic drift.
+
+\finding{Exact quotient invariance and flag dynamics}{\Neon, \S1.1}{Exact finite step}
+QR-Oja induces $\mathcal V_{t+1}=(I+\eta_t x_tx_t^\top)\mathcal V_t$. QR, polar retraction and direct matrix multiplication give the same subspace trajectory for this update, independent of the chosen basis. QR also preserves nested column prefixes, giving coupled partial-flag dynamics.
+
+\finding{Three distinct kinds of singularity}{\Opus, \Neon}{Geometric taxonomy}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.26\linewidth}p{0.32\linewidth}Y@{}}
+\toprule Type & Geometry & Mechanism\\\midrule
+Positive eigenvalue tie & $\Gr(k,m)$ & Repeated leading eigenvalues; diffusion along minima.\\
+Kernel degeneracy & $\Gr(k-r,\ker\Sigma)$ & More components than covariance rank; exact freezing.\\
+Schubert singularity & Stratified basin boundary & Rank-deficient overlap with top eigenspace; controls saddle escape.\\\bottomrule
+\end{tabularx}
+
+These are distinct from the gauge redundancy of choosing an orthonormal basis for a subspace.
+
+\Needspace{8\baselineskip}
+\section{Slow diffusion and stochastic selection}
+\finding{Fast normal contraction and slow tangential diffusion}{\Opus, \Astra, \Neon}{Small-step asymptotics}
+For fixed positive transverse eigengap, normal relaxation is on the scale $T_\perp\sim(\eta\,\mathrm{gap})^{-1}$, with typical fluctuations $O(\sqrt\eta)$. Tangential motion occurs on the scale $T_\parallel=O(\eta^{-2})$; its natural clock is $\tau_n=\sum_{j<n}\eta_j^2$. Second-order effects become leading order on the singular set.
+
+\finding{Exact horizontal step and fourth-moment diffusion generator}{\Opus, \Neon}{Exact step; asymptotic generator}
+For rank one write $\sigma=x^\top w$, $P_T=I-ww^\top$. The tangent coordinate is $\alpha=\eta\sigma P_Tx-\eta^2\sigma^3P_Tx+O(\eta^3)$. In rank $k$, with $y=W^\top x$, $v=(I-P)x$, $P=WW^\top$, the exact graph-coordinate step is
+\[ Z=\frac{\eta}{1+\eta\|y\|^2}vy^\top.\]
+Restrict to the tied eigenspace for the slow motion. The generator and horizontal noise tensor are
+\[\mathcal Lg=\langle b,\nabla g\rangle+\tfrac12 a:\operatorname{Hess}g,\qquad a=\E[\xi\otimes\xi],\quad \xi=vy^\top.\]
+For QR-Oja the drift is the negative gradient of a fourth-moment potential:
+\[ b_{\QR}=-\nabla_{\Gr}\left(\tfrac14\E[(x^\top Px)^2]\right),\qquad
+b_{\QR}^{(k=1)}=-\nabla_\Gamma\left(\tfrac14\E[(x^\top w)^4]\right).\]
+
+\finding{Normal fluctuations decouple from leading tangential drift}{\Opus, \Neon}{Small-step asymptotics}
+The deterministic asymptotic projection $\Phi(w)=P_Ew/\|P_Ew\|$, or $\Phi(\mathcal V)=\operatorname{col}(W_\parallel)$, is independent of normal coordinates (``isochron flatness''). Its derivatives kill normal directions. Thus no additional leading $O(\eta^2)$ tangential drift arises from fast transverse fluctuations, even when transverse and tangential data coordinates are statistically dependent. \Opus\ reports numerical validation with a dependent fourth coordinate.
+
+\finding{First-order-equivalent algorithms have different implicit biases}{\Opus, \Neon}{Small-step asymptotics}
+QR-Oja, original biological Oja (OR), Krasulina (KR), and retracted tangent Riemannian SGD have the same first-order mean and gradient-noise covariance in the rank-one setting, but differ at second order. QR-Oja has drift $-\nabla\frac14\E[(x^\top w)^4]$; OR, KR and the retracted tangent step have zero intrinsic drift at the tie. The QR mechanism is the effective sample step $\eta/(1+\eta(x^\top w)^2)$, which suppresses large projections. This makes first-order-equivalent algorithms differ by order one on the slow timescale.
+
+\finding{Fourth moments govern limiting stationary selection}{\Opus, \Neon}{Small-step asymptotics}
+Under the stated regularity and ellipticity conditions, the limiting slow diffusion has a unique smooth positive invariant density, determined by fourth moments of projected data and the algorithm. For rotation-invariant data it is uniform; Gaussian data give $\mathcal L=(\lambda^2/2)\Delta_\Gamma$. Non-Gaussian anisotropic noise can give nonuniform stationary laws even when the loss and Hessian spectrum are constant on the optimum set. Loss-based Gibbs descriptions therefore generally fail to capture the algorithm's selection.
+
+\Needspace{8\baselineskip}
+\section{Explicit stationary selection laws}
+\finding{Exact limiting planar stationary density}{\Opus, \Neon}{Exact for limiting diffusion}
+Let $w_\theta=(\cos\theta,\sin\theta)$, $D(\theta)=\E[(x^\top w_\theta)^2(x^\top w_\theta^\perp)^2]$, and $f(\theta)$ be the fourth-cumulant quartic form. The zero-current densities are
+\[ p_{\OR/\KR}(\theta)\propto D(\theta)^{-1},\qquad
+p_{\QR}(\theta)\propto D(\theta)^{-1}\exp\!\left(-\tfrac12\int_0^\theta \frac{f'(s)}{D(s)}\,ds\right).\]
+For independent standardized sources with common excess kurtosis $\kappa$, these become
+\[ p_{\QR}\propto(1+\tfrac\kappa2\sin^22\theta)^{-1/2},\qquad
+p_{\OR/\KR}\propto(1+\tfrac\kappa2\sin^22\theta)^{-1}.\]
+\Neon\ identifies the equal-kurtosis case as a Stratonovich versus It\^o distinction.
+
+\finding{Noise-induced independent-component selection and anti-drift inversion}{\Opus, \Neon}{Analysis; numerical validation in \Opus}
+With equal positive kurtosis, both methods favor independent-component axes; with negative kurtosis, both favor diagonals. For Laplace sources, the axis-to-diagonal density ratio is $2.5$ for OR/KR and $\sqrt{2.5}$ for QR. The QR fourth-moment drift points toward diagonals in the positive-kurtosis case, yet state-dependent diffusion concentrates mass near axes: stationary concentration can oppose deterministic drift. With unequal kurtoses QR acquires an additional tilt toward the smaller-kurtosis axis that OR/KR do not exhibit.
+
+\finding{First-order stationary density in arbitrary dimension}{\Opus, \S4.3}{Perturbative result}
+For a small normalized fourth cumulant $\widetilde C$ in an $m$-dimensional tied eigenspace,
+\[ p_V(w)=1+q_V(w)-\E_{\mathrm{unif}}q_V+O(\|\widetilde C\|^2),\]
+\[ q_V(w)=\beta_V\widetilde C(w,w,w,w)-\operatorname{tr}_1\widetilde C(w,w),\qquad
+\beta_{\QR}=\frac m4,\quad\beta_{\OR/\KR}=\frac{m+2}{4}.\]
+This applies to arbitrary small fourth-cumulant tensors, not just independent sources.
+
+\finding{Selection reverses with method and dimension}{\Opus, \S4.3}{Perturbative result; numerical validation}
+For a single non-Gaussian direction $v$ with excess kurtosis $\kappa$, the first-order density difference between $v$ and an orthogonal direction is
+\[\Delta p_{\QR}=\kappa(m/4-1),\qquad \Delta p_{\OR/\KR}=\kappa(m-2)/4.\]
+For $\kappa>0$:
+
+\noindent\begin{tabularx}{\linewidth}{@{}lYY@{}}\toprule $m$ & QR-Oja & OR/KR\\\midrule
+2 & Disfavors $v$ & Neutral (first order)\\
+3 & Disfavors $v$ & Favors $v$\\
+4 & Neutral (first order) & Favors $v$\\
+$\ge5$ & Favors $v$ & Favors $v$\\\bottomrule\end{tabularx}
+
+The three-dimensional numerical stationary fourth moments $\E[w_i^4]$ reported in \Opus\ illustrate the flip:
+\begin{center}\small\begin{tabular}{lrrr}\toprule Source & Uniform & QR & OR/KR\\\midrule Super-Gaussian & .200 & .140 & .230\\ Sub-Gaussian & .200 & .273 & .186\\ Gaussian & .200 & .198 & .200\\\bottomrule\end{tabular}\end{center}
+
+\finding{Gaussian Bingham crossover and eigengap resolution}{\Opus, \S5}{Small-step asymptotics}
+For Gaussian data with $\Sigma_E=\lambda I+\eta\widehat\Delta$, the limiting law is
+\[ p(w)\propto\exp(w^\top\widehat\Delta w/\lambda^2).\]
+In two dimensions let $\kappa_B=\delta/(\eta\lambda^2)$. Then
+\[\E[\cos^2\theta]=\tfrac12\left(1+\frac{I_1(\kappa_B/2)}{I_0(\kappa_B/2)}\right).\]
+The characteristic resolution scale is $\delta^\star\sim\eta\lambda^2$. Below it Oja behaves effectively as at a tie; well above it the nondegenerate Ornstein--Uhlenbeck approximation is recovered. The matrix Bingham analogue is $p(P)\propto\exp(\tr(P\widehat\Delta)/\lambda^2)$.
+
+\Needspace{8\baselineskip}
+\section{Exact finite-learning-rate phenomena beyond diffusion theory}
+\finding{Stationary orientation from radially reweighted covariance}{\Astra, orientation theorem; Appendix A}{Exact finite step}
+For finitely many positive radii and $|b_s|<1$, let $S=\|x\|^2$ and
+\[p(\phi\mid S=s)=\frac{1+\operatorname{Re}(b_se^{-2i\phi})}{2\pi},\qquad C_\eta=\E\left[\frac{xx^\top}{1+\eta\|x\|^2/2}\right].\]
+For every finite $\eta>0$, the projective chain has a unique stationary law. The principal eigenline of its stationary scatter $\E_{\pi_\eta}[ww^\top]$ is exactly the principal eigenline of $C_\eta$ whenever the latter has a nonzero gap. Isotropy of $C_\eta$, isotropy of the stationary second moment, and uniform stationarity are equivalent in this one-harmonic family.
+
+\finding{M\"obius map and certified stationary-moment computation}{\Astra, Appendix A}{Exact analytical and computational method}
+Write $u=e^{2i\theta}$, $v=e^{2i\phi}$ and $q=\eta S/(2+\eta S)$. Then
+\[u'=\frac{u+qv}{1+q\bar vu}.\]
+The one-harmonic model yields a tridiagonal recurrence for stationary Fourier moments $M_n=\E[u^n]$:
+\[ d_n M_n=a_nM_{n-1}-\frac{n}{n+1}\bar a_{n+1}M_{n+1}.\]
+An energy identity establishes positivity and phase alignment of $M_1$ with $a_1$. Its magnitude satisfies
+\[\frac{|a_1|}{d_1+|a_2|^2/(2d_2)}\le |M_1|\le\frac{|a_1|}{d_1}.\]
+Continued-fraction elimination gives certified enclosures without assuming convergence of a truncated stationary system.
+
+\finding{Constant-step Oja can favor a lower-variance direction}{\Astra, two-radius experiment}{Exact result; simulation}
+A bounded two-radius distribution has population gap $\Delta=3/200>0$ but reverses its preference at $\eta_c=2/575\approx0.003478$. At $\eta=0.1$, the contrast $D_\eta=\E[w_1^2-w_2^2]\approx-0.250056$: mean squared projections are $37.50\%$ on the higher-variance axis and $62.50\%$ on the lower-variance axis. These are expected squared projections, not fractions of paths on the axes. Rare large samples dominate population covariance but are downweighted by saturation of the normalized update.
+
+\finding{Arbitrarily many learning-rate preference reversals}{\Astra, prescribed reversals}{Exact constructive theorem}
+For real angular coefficients and $t=\eta/2$, the sign is that of
+\[F(t)=\sum_{i=1}^r\frac{p_i b_i s_i}{1+ts_i}.\]
+For $r$ distinct positive radii, a nonzero $F$ can change sign at most $r-1$ times. Conversely, any prescribed set of up to $r-1$ distinct positive switching rates is realizable with positive angular densities. A three-radius example favors $e_1$ for $\eta<1/2$ and $\eta>2$, $e_2$ for $1/2<\eta<2$, and is exactly uniform at both switching rates. The population covariance remains fixed. Scaling the angular coefficients can make the population gap arbitrarily small without changing the switching rates.
+
+\finding{Uniform stationary distributions can conceal irreversibility}{\Astra, Appendix B}{Exact result}
+At a switching rate the angular marginal is uniform but detailed balance can fail. With $\alpha=2\theta$, define
+\[J=\E[\cos\alpha_0\cos(2\alpha_1)-\cos(2\alpha_0)\cos\alpha_1].\]
+At $\eta=1/2$ and $2$ in the three-radius example, respectively, $J=-41/12000$ and $19/6000$. In the real one-harmonic family at uniformity, reversibility holds if and only if all shell angular coefficients vanish. With $r$ radii some adjacent Fourier-mode test of order at most $r$ detects the irreversibility. This does not resolve reversibility of general higher-dimensional limiting diffusions.
+
+\finding{No fixed finite sample-moment order determines finite-step selection}{\Astra, moment-matching construction}{Exact constructive theorem}
+For any integer $m\ge3$, take $K\sim\mathrm{Binomial}(m,1/2)$, $S=1+K$ and $b_S=h\pm\rho(-1)^K$, with $|h|+\rho<1$. The two laws match every Cartesian moment through degree $2m-1$ (first differing degree $2m$). In particular their covariance, loss, gradient-noise covariance and leading diffusion coincide, yet they can select opposite stationary principal directions at the same finite learning rate. No prescribed finite number of moments suffices for exact finite-step selection in general.
+
+\finding{Displacement of the algorithmic singularity}{\Astra, moment matching}{Exact location; asymptotic scaling}
+For the preceding family, $t=\eta/2$, $q_S=tS/(1+tS)$ and sign $\sigma=\pm1$. Population collision is at $h=0$, while the algorithmic collision is at $h=\sigma h_*(t)$, where
+\[h_*(t)=\frac{\rho m!t^m}{2^m\E[q_S]\prod_{j=0}^m(1+t(1+j))},\qquad
+\theta_{\mathrm{selected}}=\tfrac12\arg(h-\sigma h_*(t)).\]
+The shift scales as $\Theta(\eta^{m-1})$, and at the population collision $|M_1|=\Theta(\eta^{m-2})$. Complex $h$ gives the full rotation around the displaced collision. For $h=t^{m-1}z$ the leading scaled moment is
+\[\lim_{t\downarrow0}t^{-(m-2)}M_1=H=\frac{\E[S]z-\sigma\rho m!/2^m}{2\E[S^2]}.\]
+
+\finding{Logarithmically delayed visibility of higher-order selection}{\Astra, Appendix C}{Asymptotics; certified examples}
+From a uniform initial law the scaled signal at $j=\lfloor T/t^2\rfloor$ tends to $H(1-e^{-\E[S^2]T})$. From an opposing initial line, with real $H<0$, the first nonpositive ensemble-mean contrast occurs at
+\[d_1T_\times=(m-2)\log(1/t)-\log|H|+o(1),\qquad d_1=\E[q_S^2]\sim t^2\E[S^2].\]
+Thus $T_\times=\Theta(\eta^{-2}\log(1/\eta))$. Certified examples for $m=3$, $\rho=4/5$, $\sigma=1$, $h=0$ give $83{,}490$ iterations at $\eta=1/128$ and $1{,}519{,}696$ at $\eta=1/512$. These are ensemble-mean crossings, not individual-path hitting times.
+
+\finding{Finite-step selection persists with genuine transverse curvature}{\Astra, persistence theorem; Appendix D}{Exact existence; simulation}
+Embedding planar samples in three dimensions, mixing in isotropic ball samples and adding bounded isotropic jitter creates an absolutely continuous law with an equatorial Morse--Bott minimum circle and strictly positive normal curvature. For sufficiently small mixture weight and then sufficiently small jitter, the sign of every strict planar stationary contrast persists. Common perturbations preserve moment matching. This establishes opposite selection even with identical losses, transverse curvature and low-order gradient-noise statistics.
+
+\finding{Higher angular harmonics select without radial variation}{\Astra, Appendix E}{Exact counterexample}
+At fixed squared radius $S=2$ and $\eta=1$, the doubled-angle density proportional to $1+\frac25\cos3\psi+\frac25\cos4\psi$ has isotropic second and fourth moments and isotropic radially weighted covariance. Nevertheless a rational residual certificate gives
+\[-0.000681112<D_\eta<-0.000681110.\]
+Reversing the third harmonic reverses the contrast while preserving moments through degree five. Either harmonic alone gives zero first moment, but their interaction feeds higher stationary modes back into the first at quadratic order in amplitude. The one-harmonic restriction in the orientation theorem is essential.
+
+\finding{A radial step-size correction removes this selection bias}{\Astra, Appendix A}{Exact constructive result}
+For bounded one-harmonic data, use $\eta(S)=2c/(1-cS)$, $0<c<1/\max S$. This makes $q=cS$, aligning the stationary and population principal lines and making every population tie exactly uniform. Conversely, uniformity at all two-radius population ties forces $q(S)/S$ to be constant within this correction class. This does not eliminate the higher-harmonic mechanism above.
+
+\Needspace{8\baselineskip}
+\section{Degenerate noise, learning-rate schedules and higher rank}
+\finding{Noise-free points: critical wandering versus exponential locking}{\Opus, \Neon}{Exact finite step in one-hot case}
+For $x=\sqrt2e_J$, $J$ uniform on $\{1,2\}$, gradient noise vanishes on the axes. Set $y_n=\log|\tan\theta_n|$. QR-Oja has exact symmetric random walk $y_{n+1}=y_n\pm\log(1+2\eta)$, while Krasulina for $0<\eta<1/2$ satisfies
+\[\frac{|y_n|}{n}\longrightarrow\tfrac12\log\frac1{1-4\eta^2}.\]
+QR wanders recurrently from interior initialization; KR converges exponentially to a noise-free axis. Original Oja has analogous behavior in the reported analysis. In dimension $d$ the local transverse exponents reported for QR and KR are $0$ and $d^{-1}\log(1-d^2\eta^2)$, respectively. The absorbing axes themselves support stationary point masses; the interior QR class has no invariant probability.
+
+\finding{Decreasing-step phase transition and initialization memory}{\Opus, \Neon}{Asymptotic; regularity required}
+Accumulated diffusion time is $\tau_\infty=\sum_t\eta_t^2$. For $\eta_t\sim ct^{-\alpha}$:
+
+\noindent\begin{tabularx}{\linewidth}{@{}l l Y@{}}\toprule Schedule & Diffusion time & Tangential behavior\\\midrule
+Constant & Infinite & Persistent wandering\\
+$0<\alpha<1/2$ & Infinite & Persistent slow motion\\
+$\alpha=1/2$ & Infinite & Logarithmic diffusion clock\\
+$1/2<\alpha\le1$ & Finite & Random limiting direction\\
+$\alpha>1$ & Finite & Even normal convergence not guaranteed\\\bottomrule\end{tabularx}
+
+The usual $1/t$ schedule freezes a random singular direction, retaining initialization and early-noise information. Averaging need not remove this randomness. Persistent ergodic wandering requires appropriate nondegeneracy and regularity.
+
+\finding{Exact higher-rank hypersimplex random walk}{\Neon, Theorem 4}{Exact formula; qualitative consequences}
+For $x_t=\sqrt{s}e_{J_t}$ with uniform $J_t$, sample matrices commute. Pl\"ucker coordinates evolve as
+\[\omega_S(t)=\frac{\left(\prod_{i\in S}\alpha_i(t)\right)\omega_S(0)}{\sqrt{\sum_T\left(\prod_{i\in T}\alpha_i(t)\right)^2\omega_T(0)^2}},\]
+\[\log\alpha_i(t)=\sum_{j<t}\mathbf1_{\{J_j=i\}}\log(1+s\eta_j).\]
+Square-summable schedules give convergent log-ratio martingales and random subspace freezing with initial Pl\"ucker support preserved. For nonsquare-summable schedules, the report describes critical metastable transitions between coordinate $k$-planes along hypersimplex edges. The latter qualitative claim needs initialization and schedule qualifications; the exact formula itself is general.
+
+\finding{Moment-map geometry and trace--potential duality}{\Neon, Theorem 2; \Opus, Grassmannian experiments}{Exact identities; numerical evidence}
+For i.i.d. coordinates of variance $\lambda$ and excess kurtosis $\kappa$, the moment map $p(\mathcal V)=(P_{11},\dots,P_{ss})$ has image $\Delta(k,s)=\{p\in[0,1]^s:\sum_i p_i=k\}$. The potential and diffusion trace are
+\[\Phi_4(P)=\frac{\lambda^2}{4}\left[k(k+2)+\kappa\sum_iP_{ii}^2\right],\]
+\[\operatorname{Tr}(a)=\lambda^2\left[k(s-k)+\kappa\left(k-\sum_iP_{ii}^2\right)\right],\qquad -\nabla\Phi_4=\tfrac14\nabla\operatorname{Tr}(a).\]
+Positive kurtosis drives the drift toward equi-diagonal projectors but lowers diffusivity near coordinate subspaces. For negative kurtosis the trends reverse. The reported $\Gr(2,4)$ numerical alignment $\E[\sum_iP_{ii}^2]$ illustrates the competition (uniform value $4/3$; coordinate plane value 2).
+\begin{center}\small\begin{tabular}{lrr}\toprule Data & QR-Oja & Oja subspace rule\\\midrule Gaussian & 1.333 & 1.333\\ Laplace & 1.399 & 1.441\\ Three-point & 1.408 & 1.443\\\bottomrule\end{tabular}\end{center}
+
+\Needspace{8\baselineskip}
+\section{Algebraic geometry and other singular regimes}
+\finding{Exact Pl\"ucker linearization at finite step size}{\Neon, Theorem 1}{Exact algebraic result}
+The sample update is rank one, so higher exterior-product terms vanish:
+\[\bigwedge^k(I+\eta xx^\top)=I+\eta\,\mathrm{ad}_k(xx^\top).\]
+Hence QR-Oja is a projective linear iteration in exterior-power coordinates. For independent samples and product $B_t$, $\E[\bigwedge^k B_t]=\prod_{j<t}(I+\eta_j\mathrm{ad}_k(\Sigma))$. There is no second-order term in the unnormalized single-sample exterior-power update. For $k\ge2$, $1+\eta\sum_{i\in S}\lambda_i$ differs from $\prod_{i\in S}(1+\eta\lambda_i)$ at second order, distinguishing the expected stochastic exterior-power update from deterministic iteration.
+
+\finding{Tropical Newton-polygon law for deterministic saddle escape}{\Neon, Theorem 5}{Deterministic asymptotics}
+Let initial Pl\"ucker coordinates satisfy $\omega_S(0)\asymp\varepsilon^{\nu_S}$ (nonzero coordinates). Under deterministic flow $\omega_S(t)\propto e^{\Lambda_St}\omega_S(0)$ with $\Lambda_S=\sum_{i\in S}\lambda_i$. At $t=\tau\log(1/\varepsilon)$ the dominant coordinate is
+\[S^*(\tau)=\arg\max_S(\tau\Lambda_S-\nu_S).\]
+Transitions are described by the upper Newton polygon of $(\nu_S,\Lambda_S)$, with rescaled times $\tau=\Delta\nu/\Delta\Lambda$. This converts escape into a combinatorial envelope problem.
+
+\finding{Generic high-corank saddle escape follows an anti-monotone staircase}{\Neon, Theorem 5(2)}{Deterministic asymptotics}
+Missing top eigenvectors enter in decreasing eigenvalue order; spurious included eigenvectors leave in increasing order. With distinct eigenvalues and generic perturbation valuations, the $r$th swap occurs at
+\[t_r=\frac{\log(1/\varepsilon)}{\lambda_{i_r}-\lambda_{j_{c+1-r}}}+O(1),\qquad \Delta L_r=-\tfrac12(\lambda_{i_r}-\lambda_{j_{c+1-r}}).\]
+The flow passes near each intermediate saddle in the asymptotic sequence. Degenerate eigenvalues or nongeneric valuations can allow simultaneous swaps or skipped stages. The stochastic analogue remains open.
+
+\finding{Overparameterized kernel directions freeze exactly}{\Neon, Theorem 3}{Exact conservation}
+When $k>r=\operatorname{rank}\Sigma$, samples satisfy $x\perp\ker\Sigma$ almost surely. Each sample matrix fixes the kernel pointwise and
+\[\mathcal V_t\cap\ker\Sigma=\mathcal V_0\cap\ker\Sigma.\]
+Under generic initialization and suitable convergence conditions, $\mathcal V_\infty=(\ker\Sigma)^\perp\oplus(\mathcal V_0\cap\ker\Sigma)$. Unlike positive-eigenvalue degeneracy, the kernel directions have no stochastic tangential diffusion. Flatness alone is insufficient to produce wandering.
+
+\finding{Ambient equilibrium variety and kernel conservation}{\Neon, \S4.2}{Analytical result}
+Write $\Sigma=\operatorname{diag}(\Sigma_+,0)$ and $W=(W_+^\top,W_0^\top)^\top$. The equilibrium variety is $\mathcal E(\Sigma)=\{W:(I-WW^\top)\Sigma W=0\}$. Equilibria have $W_+$ a partial isometry with invariant column space and $W_0W_+^\top=0$. The exact ambient flow yields
+\[\lim_{t\to\infty}W_0(t)W_0(t)^\top=W_0(0)\Pi_{\ker W_+(0)}W_0(0)^\top.\]
+This identifies the initialization components surviving in the ambient kernel.
+
+\finding{Tied autoencoders have singular minima that Oja avoids}{\Neon, \S4.2}{Analytical result}
+For $L_{\mathrm{AE}}(W)=\frac12\E\|x-WW^\top x\|^2$,
+\[-\nabla L_{\mathrm{AE}}=(I-WW^\top)\Sigma W+\Sigma(I-WW^\top)W.\]
+The first term is Oja's flow; the second is its additional symmetric adjoint term. At the kernel stratum $W_+=0$, the autoencoder linearizes as $\delta\dot W_+=\Sigma_+\delta W_+(2I-W_0^\top W_0)$, giving attracting nonglobal local minima when $\sigma_{\min}(W_0)>\sqrt2$ and a non-Morse rim at equality. Oja instead has $\delta\dot W_+=\Sigma_+\delta W_+$, unstable in positive-eigenvalue directions. QR also excludes the large-norm ambient configurations responsible for the attracting region.
+
+\finding{Local learning coefficient at the autoencoder's singular rim}{\Neon, \S4.2}{Analytical singular-learning result}
+For rank-one tied autoencoders the basin-side local integral is
+\[\int_0^1du\int_{\|w_+\|\le1}e^{-n(u\|w_+\|^2+\|w_+\|^4)}\,dw_+.\]
+The local learning coefficient and multiplicity are
+\[(\lambda_{\mathrm{LLC}},m)=\begin{cases}(1/2,1),&r=1,\\(1,2),&r=2,\\((r+2)/4,1),&r\ge3.\end{cases}\]
+For $r\ge3$, $(r+2)/4<r/2$, so the basin-side rim has greater local asymptotic Bayesian weight than a regular region of the kernel minimum basin, under the report's local comparison.
+
+\Needspace{8\baselineskip}
+\section{Qualifications and apparent conflicts}
+\smallskip
+\begin{longtable}{@{}p{0.34\linewidth}p{0.61\linewidth}@{}}
+\toprule Apparent conflict or limitation & Resolution\\\midrule\endfirsthead
+\toprule Apparent conflict or limitation & Resolution\\\midrule\endhead
+Fourth moments determine selection vs. no finite moment order suffices. & \Opus\ and \Neon\ describe the leading small-step diffusion; \Astra\ describes exact finite-step selection, including effects vanishing in that limit.\\[4pt]
+Learning-rate independence vs. repeated reversals. & Independence applies to the limiting law, not the actual discrete-time invariant distribution.\\[4pt]
+Reversible planar diffusion vs. irreversible planar chain. & Reversibility of a limiting diffusion need not imply reversibility of the discrete chain.\\[4pt]
+$O(\eta)$ resolution vs. $O(\eta^{m-1})$ displacement. & The former is a Gaussian concentration crossover; the latter is a higher-moment shift of the collision.\\[4pt]
+Exact radial covariance rule. & Its one-angular-harmonic assumption is essential; fixed-radius higher-harmonic interactions give a counterexample outside that family.\\[4pt]
+Fourth-moment drift vs. opposing stationary concentration. & Both drift and state-dependent diffusivity determine stationary selection.\\[4pt]
+Nonsquare-summable schedules imply perpetual ergodic motion. & Requires noise nondegeneracy, regularity and appropriate initialization; absorbing coordinate subspaces are exceptions.\\[4pt]
+No invariant law for QR on one-hot data. & The interior random-walk class has no invariant probability; absorbing axes do support point masses.\\[4pt]
+Different fourth cumulants necessarily give different limiting laws. & Too strong: different rotation-invariant fourth moments can yield the same uniform law.\\[4pt]
+Fourth cumulants invisible to gradient-noise covariance. & Gradient-noise covariance generally depends on fourth moments. \Astra's construction supplies truly covariance-indistinguishable examples with differing finite-step preferences.\\
+\bottomrule
+\end{longtable}
+Stationary point density, mean squared projection, stationary fourth moments and subspace axis alignment are distinct preference observables, not interchangeable measures. In particular, the finite-step orientation theorem concerns the principal eigenline of the stationary second moment, not necessarily the mode of the stationary density.
+
+\Needspace{8\baselineskip}
+\section{Open problems and research directions}
+\begin{longtable}{@{}p{0.72\linewidth}p{0.23\linewidth}@{}}
+\toprule Open problem & Source\\\midrule\endfirsthead
+\toprule Open problem & Source\\\midrule\endhead
+Exact nonperturbative stationary densities on higher-dimensional spheres & \Opus\\
+General stationary densities on Grassmannians & \Opus, \Neon\\
+Detailed balance, vorticity and currents for higher-dimensional limiting diffusions & \Neon\\
+Anti-drift inversion across all Grassmannian dimensions and ranks & \Neon\\
+General finite-step selection beyond the one-harmonic family & \Astra\\
+Stochastic escape-time scaling from corank-$c$ Schubert saddles & \Neon\\
+Whether stochasticity changes deterministic anti-monotone swap order & \Neon\\
+General non-Gaussian eigengap reversal thresholds & \Neon; partly \Astra\\
+Flag-fiber metastability and coupled nested subspace dynamics & \Neon\\
+Extensions to non-Morse neural-network losses & \Opus, \Neon\\
+External verification of publication priority & Especially \Astra\\
+\bottomrule
+\end{longtable}
+The verification protocol in \Neon\ is a proposed research agenda, not completed numerical validation. \Opus\ and \Astra\ report more extensive simulation evidence.
+
+\Needspace{8\baselineskip}
+\section{Priority candidates for a combined paper}
+The following editorial ranking reflects the mathematical significance and distinctiveness of the findings within the supplied reports, not verified publication novelty.
+
+\noindent\begin{tabularx}{\linewidth}{@{}r Y l@{}}\toprule Rank & Finding & Source\\\midrule
+1 & No finite moment order determines exact finite-step selection (20) & \Astra\\
+2 & Exact finite-step orientation via reweighted covariance (15) & \Astra\\
+3 & Fourth-moment slow-manifold generator (6) & \Opus, \Neon\\
+4 & Displacement of the algorithmic collision (21) & \Astra\\
+5 & Exact Pl\"ucker linearization (30) & \Neon\\
+6 & Prescribed learning-rate preference reversals (18) & \Astra\\
+7 & Method- and dimension-dependent selection (13) & \Opus\\
+8 & Uniform stationarity with irreversible dynamics (19) & \Astra\\
+9 & Tropical Newton-polygon escape law (31) & \Neon\\
+10 & Autoencoder singular rims and removal by Oja (35--36) & \Neon\\
+\bottomrule\end{tabularx}
+
+The delayed selection law, higher-harmonic interaction, Bingham crossover and exact one-hot random walk provide strong supporting results.
+
+\Needspace{8\baselineskip}
+\section{Unified picture}
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{0.30\linewidth}Y@{}}\toprule Information & What it explains\\\midrule
+Second moments & Population loss and deterministic flow.\\
+Fourth moments & Leading slow diffusion and stationary selection.\\
+Higher moments & Finite-step corrections and subtle directional biases.\\
+Full sample law & Exact finite-step Markov dynamics.\\
+Algebraic structure & Invariants, exceptional initializations and saddle transitions.\\
+Learning-rate schedule & Which stochastic effects accumulate or disappear.\\\bottomrule\end{tabularx}
+
+
+\textbf{The overarching finding is that the loss landscape alone does not determine stochastic optimization near a singularity.} Geometry determines the available minima; the algorithm's second-order structure, full noise distribution, algebraic invariants and learning-rate schedule determine how they are explored and selected. The three reports jointly establish this hierarchy at complementary levels of description.
+
+\medskip\textit{Editorial note.} The count of 36 groups equivalent theorems and closely related consequences rather than counting every example separately. It preserves the previous consolidated list; diagrams and interactive charts have been replaced by prose, equations or compact data tables. No independent proof audit, numerical replication or priority search was undertaken for this PDF.
+\end{document}
