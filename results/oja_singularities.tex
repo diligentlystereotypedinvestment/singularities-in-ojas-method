@@ -1,0 +1,610 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\tcbset{boxbase/.style={breakable,enhanced,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\bfseries\small,coltitle=black,attach title to upper={\ }}}
+\newtcolorbox{idea}[1][]{boxbase,colback=blue!4,colframe=blue!50!black,title={Intuition.},#1}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Gam}{\Gamma}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\Ct}{\widetilde C}
+\newcommand{\PT}{P_{T}}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\grad}{grad}
+\DeclareMathOperator{\Hess}{Hess}
+\DeclareMathOperator{\divg}{div}
+\DeclareMathOperator{\Gr}{Gr}
+\DeclareMathOperator{\diag}{diag}
+\newcommand{\QR}{\textsf{QR}}
+\newcommand{\OR}{\textsf{OR}}
+\newcommand{\KR}{\textsf{KR}}
+
+\title{\textbf{Oja's Method at a Singularity}\\[4pt]
+\large Stochastic PCA as a solvable toy model of singular loss landscapes:\\ which minimum does the noise choose?}
+\author{CMSC 35410, Project 9 (Oja's method for streaming PCA) --- draft}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When the top eigenvalue of a covariance matrix is degenerate, the maximizers of the PCA objective on the sphere form a whole sphere $\Gam$: the optimum is not isolated, the Hessian is degenerate along $\Gam$, and the model is singular in the sense of singular learning theory. Neither the loss nor the mean (ODE) dynamics of Oja's method prefers any point of $\Gam$. We study what the \emph{stochastic} algorithm does there, as the simplest exactly analyzable instance of a question that matters for overparameterized models: \emph{on a degenerate set of minima, what decides where stochastic gradient methods go?} We show that constant-step Oja moves along $\Gam$ by a slow diffusion on the time scale $\eta^{-2}$ steps, whose stationary law is independent of $\eta$, is uniform for Gaussian data, and otherwise is set by the fourth cumulant of the data and by second-order details of the update rule. We give the law exactly when $\dim\Gam=1$, and to first order in the cumulant in every dimension; the first-order law shows that the QR (power-iteration) form of Oja's method and Oja's original rule can prefer \emph{opposite} points of the same singular set. For Gaussian data near the singularity (eigengap $\delta$ of order $\eta$) the law is a Bingham distribution, which identifies $\eta\lambda^2$ as the eigengap resolution of the algorithm. At points of $\Gam$ where the per-sample noise vanishes, Krasulina's method and Oja's rule converge almost surely while QR-Oja is null-recurrent, exactly and at every step size. All statements are checked by simulation.
+\end{abstract}
+
+\tableofcontents
+
+% =====================================================================================
+\section{Introduction}\label{sec:intro}
+% =====================================================================================
+
+\paragraph{Singular landscapes.} In overparameterized models the minimizers of the loss are rarely isolated points: symmetries and redundancies make them form manifolds or more complicated sets, along which the Hessian is degenerate. Singular learning theory \cite{watanabe2009} explains why such degeneracy matters for Bayesian inference: the posterior concentrates on the set of minimizers with a weight governed by its local geometry (the real log canonical threshold, or local learning coefficient \cite{lau2023llc}). For \emph{stochastic gradient methods} the analogous question is open in general: once the iterates reach a degenerate set of minima, the loss gives no further signal, so \emph{something else} must decide where they wander and where they spend their time. Recent work describes this regime by a slow diffusion along the set of minimizers \cite{blanc2020,li2022happens,damian2021}; computing what it selects requires knowing the gradient noise, which for neural networks is intractable.
+
+\paragraph{The toy model.} Streaming PCA is the simplest setting where all of this can be computed. Let $x\in\R^d$ have covariance $\Sigma$ whose top eigenvalue $\lambda$ has multiplicity $m\ge2$, with eigenspace $E$. Then the maximizers of $w\mapsto\frac12 w^\top\Sigma w$ on the unit sphere form the sphere $\Gam=S(E)$ of dimension $m-1$. Oja's method \cite{oja1982}, in the form used in the course, is $W_{n+1}=\mathrm{qr}(W_n+\eta\,x_nx_n^\top W_n)$. Most of this paper tracks a single direction ($k=1$, $W=w$). Then the $\mathrm{qr}$ step is just normalization, because the QR factorization of one column $v$ is $v=(v/\|v\|)\cdot\|v\|$, and the update reads
+\begin{equation}\label{eq:qr}
+w_{n+1}=\frac{w_n+\eta\,x_nx_n^\top w_n}{\|w_n+\eta\,x_nx_n^\top w_n\|}.
+\end{equation}
+(A library $\mathrm{qr}$ may return $-v/\|v\|$ instead; $w$ and $-w$ span the same line, and nothing below depends on the sign.) This update is a stochastic Riemannian gradient ascent on this landscape \cite{jain2016,allenzhu2017}. All of its classical asymptotic theory assumes an eigengap: the Hessian at the optimum has eigenvalues $\lambda_1-\lambda_j$, and the constant-step stationary error $\eta\sum_j\lambda_1\lambda_j/(2(\lambda_1-\lambda_j))$ as well as Anderson's offline constant $\sum_j\lambda_1\lambda_j/(\lambda_1-\lambda_j)^2$ \cite{anderson1963} blow up as the gap closes (Section~\ref{sec:baseline}). This paper describes what replaces them at, and near, the singularity.
+
+\paragraph{Results.} For the update \eqref{eq:qr} (``\QR''), Oja's original rule (``\OR'') and Krasulina's method (``\KR''), which all agree to first order in $\eta$:
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Two time scales} (Theorem~\ref{thm:diffusion}). The distance to $\Gam$ relaxes in $O(1/(\eta\cdot\mathrm{gap}))$ steps; motion \emph{along} $\Gam$ is a diffusion on the slower scale $\tau=\eta^2 n$, with explicit diffusion tensor and drift. The drift vanishes for \OR{} and \KR{} but not for \QR: the first-order equivalence of the three methods breaks at second order, and on a singular set second order is leading order.
+  \item \textbf{The selection law} (Theorems~\ref{thm:stationary}--\ref{thm:firstorder}). The stationary law on $\Gam$ does not depend on $\eta$. It is uniform for Gaussian data, but in general it is determined by the fourth cumulant of the data, a quantity the population loss cannot see. We give it exactly for $m=2$ and to first order for every $m$. The preference for a non-Gaussian direction depends on the method and on $m$; in $m=3$, \QR{} and \OR{} prefer \emph{opposite} points of $\Gam$ (Corollary~\ref{cor:flip}).
+  \item \textbf{Near the singularity} (Theorem~\ref{thm:bingham}). If the eigengap is $\delta=O(\eta)$ and the data are Gaussian, the stationary law of the top direction is a Bingham distribution with concentration $\delta/(\eta\lambda^2)$. It interpolates between the uniform law and the Ornstein--Uhlenbeck (Hessian/noise-covariance) prediction, and shows that the algorithm cannot resolve eigengaps below $\eta\lambda^2$.
+  \item \textbf{Points where the noise vanishes} (Proposition~\ref{prop:onehot}). For data supported on the coordinate axes, the per-sample noise vanishes on the axes. There \KR{} converges almost surely to an axis, while for \QR{} the log-tangent of the angle performs an \emph{exact} symmetric random walk, at every step size.
+  \item \textbf{Subspaces} (Proposition~\ref{prop:grass}). The same mechanism operates on Grassmannians for $k$-dimensional Oja; the drift of QR-Oja is $-\grad\frac14\E\|Px\|^4$.
+\end{enumerate}
+Table~\ref{tab:glance} collects the laws. To our knowledge they are new; the closest work is discussed in Section~\ref{sec:related}.
+
+\begin{table}[ht]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+& \textbf{QR-Oja} \eqref{eq:qr} & \textbf{Oja's rule, Krasulina, retracted Riemannian SGD}\\
+\midrule
+Gaussian, $\delta=0$ & uniform on $\Gam$ & uniform on $\Gam$\\
+non-Gaussian, $m=2$ & $p\propto D^{-1}\exp\!\big(-\tfrac12\!\int\! f'/D\big)$ & $p\propto 1/D$\\
+non-Gaussian, any $m$ & $1+\tfrac m4\Ct(w^{\otimes4})-\tr_1\Ct(w,w)$ & $1+\tfrac{m+2}4\Ct(w^{\otimes4})-\tr_1\Ct(w,w)$\\
+Gaussian, $\delta=O(\eta)$ & \multicolumn{2}{l}{Bingham: $p\propto\exp\big(w^\top(\Sigma_E-\lambda I)w/(\eta\lambda^2)\big)$ (both)}\\
+noise vanishes on $\Gam$ & null-recurrent (exact random walk) & converges a.s.\ to a noise-free point\\
+\bottomrule
+\end{tabular}
+\caption{The laws on the singular set $\Gam=S(E)$ in the limit $\eta\to0$ ($D$, $f$: Theorem~\ref{thm:m2}; $\Ct$: normalized fourth cumulant, \eqref{eq:cumulant}; first-order rows: Theorem~\ref{thm:firstorder}).}
+\label{tab:glance}
+\end{table}
+
+\paragraph{Why care, beyond PCA.} Three lessons transfer to singular landscapes in general, and we return to them in Section~\ref{sec:discussion}. (i) On a singular set, quantities that first-order theory ignores (higher moments of the gradient noise, and the second-order structure of the update) decide which minimum is selected, by an amount that does not vanish as $\eta\to0$. (ii) Gaussian or Langevin models of SGD, which predict a Gibbs measure, are exact for Gaussian data and wrong otherwise. (iii) The step size acts as a resolution: curvature below about $\eta\times(\text{noise scale})$ is invisible to the algorithm, which then behaves as if the landscape were exactly singular.
+
+% =====================================================================================
+\section{Setup: the algorithms, the landscape, and why the singular case is different}\label{sec:setup}
+% =====================================================================================
+
+\subsection{Data and notation}
+$x\in\R^d$ is a random vector with mean $0$, covariance $\Sigma$ and $\E\|x\|^8<\infty$; the $x_n$ are i.i.d.\ copies. The top eigenvalue $\lambda$ of $\Sigma$ has eigenspace $E$ of dimension $m\ge2$, $P_E$ is the orthogonal projector onto $E$, $x_E=P_Ex$, and the next eigenvalue is $\lambda_{m+1}<\lambda$ (if $m<d$). For $w$ in the unit sphere of $E$ we write
+\[
+\Gam=S(E)=\{w\in E:\|w\|=1\},\qquad T_w\Gam=E\cap w^\perp,\qquad \PT=P_E-ww^\top,
+\]
+and $\sigma=x^\top w$. The \emph{fourth cumulant} of $x_E$ is the symmetric $4$-tensor on $E$
+\begin{equation}\label{eq:cumulant}
+C(a,b,c,e)=\E\big[(a^\top x)(b^\top x)(c^\top x)(e^\top x)\big]-\lambda^2\big(\langle a,b\rangle\langle c,e\rangle+\langle a,c\rangle\langle b,e\rangle+\langle a,e\rangle\langle b,c\rangle\big),\qquad \Ct=C/\lambda^2 .
+\end{equation}
+It vanishes for Gaussian data. For an independent-components model $x_E=\sqrt\lambda\sum_i s_iv_i$ with orthonormal $v_i$ and standardized independent sources $s_i$ of excess kurtosis $\kappa_i=\E s_i^4-3$, $\Ct=\sum_i\kappa_i\,v_i^{\otimes4}$. We write $\Ct(w^{\otimes4})=\Ct(w,w,w,w)$ and $\tr_1\Ct(w,w)=\sum_j\Ct(e_j,e_j,w,w)$ for an orthonormal basis $(e_j)$ of $E$.
+
+\subsection{Three versions of Oja's method}
+With step size $\eta>0$ and $\sigma_n=x_n^\top w_n$:
+\begin{align*}
+\text{(\QR)}\quad & w_{n+1}=\frac{w_n+\eta\sigma_nx_n}{\|w_n+\eta\sigma_nx_n\|} &&\text{(the course's update \eqref{eq:qr})},\\
+\text{(\OR)}\quad & w_{n+1}=w_n+\eta\big(\sigma_nx_n-\sigma_n^2w_n\big) &&\text{(Oja's rule \cite{oja1982})},\\
+\text{(\KR)}\quad & w_{n+1}=w_n+\eta\big(\sigma_nx_n-\sigma_n^2w_n/\|w_n\|^2\big) &&\text{(Krasulina \cite{krasulina1969})}.
+\end{align*}
+(\QR{} is the $k=1$ case of $W\leftarrow\mathrm{qr}(W+\eta xx^\top W)$, where $\mathrm{qr}$ reduces to normalization; for $k>1$ see Section~\ref{sec:grass}.) For $\|w\|=1$ all three equal $w+\eta(I-ww^\top)xx^\top w+O(\eta^2)$: a step along the Riemannian gradient of $\frac12(x^\top w)^2$ on the sphere, i.e.\ stochastic Riemannian gradient ascent on $f(w)=\frac12w^\top\Sigma w$, with \emph{the same mean} $(I-ww^\top)\Sigma w$ and \emph{the same gradient-noise covariance}. Any theory that only uses the mean flow and the noise covariance treats the three methods as identical. Our results show that on a singular set they are not.
+
+\subsection{What makes the landscape singular}\label{sec:singular}
+On the sphere, the Riemannian Hessian of $f$ at a critical point $w$ is $\Hess f(w)[v,v]=v^\top\Sigma v-\lambda\|v\|^2$ for $v\perp w$. At $w\in\Gam$ it is $0$ on $T_w\Gam$ (the $m-1$ directions along $\Gam$) and $\lambda_j-\lambda<0$ on $E^\perp$. So:
+\begin{itemize}
+  \item the maximizers are not isolated, and the Hessian is degenerate exactly along them (a Morse--Bott critical manifold);
+  \item in the language of singular learning theory, the nonnegative function $K(w)=\lambda-w^\top\Sigma w$ vanishes on $\Gam$ and is quadratic only in the $d-m$ normal directions, so its learning coefficient is $(d-m)/2$ rather than the regular value $(d-1)/2$;
+  \item the loss is blind along $\Gam$: $f$, and hence every Gibbs measure $\propto e^{\beta f(w)}$, is invariant under all rotations of $E$ (they commute with $\Sigma$). So every Gibbs measure, and its limit as $\beta\to\infty$, induces the \emph{uniform} law on $\Gam$. Any non-uniform preference of an algorithm on $\Gam$ cannot come from the loss.
+\end{itemize}
+
+\subsection{Baseline: the nondegenerate theory and how it breaks}\label{sec:baseline}
+Suppose instead that the top eigenvalue $\lambda_1$ is simple, with eigenvector $u_1$ and gap $\lambda_1-\lambda_2>0$. Near $u_1$ write $w\approx u_1+\sum_{j\ge2}e_ju_j$. Linearizing any of the three updates gives the Ornstein--Uhlenbeck-type recursion $e\leftarrow e-\eta He+\eta\xi$, with Hessian $H=\diag(\lambda_1-\lambda_j)_{j\ge2}$ and gradient-noise covariance $Q_{ij}=\E[(u_i^\top x)(u_j^\top x)(u_1^\top x)^2]$ ($=\lambda_1\lambda_j\delta_{ij}$ for Gaussian data). The stationary covariance $S$ solves $HS+SH=\eta Q$ to leading order, so for Gaussian data
+\begin{equation}\label{eq:ou}
+\E\sin^2\angle(w,u_1)\approx\eta\sum_{j\ge2}\frac{\lambda_1\lambda_j}{2(\lambda_1-\lambda_j)},
+\qquad\text{while}\qquad
+\E\sin^2\angle(\hat u_1,u_1)\approx\frac1n\sum_{j\ge2}\frac{\lambda_1\lambda_j}{(\lambda_1-\lambda_j)^2}
+\end{equation}
+for the top eigenvector $\hat u_1$ of the sample covariance of $n$ samples (Anderson's formula \cite{anderson1963}). Both blow up as $\lambda_1-\lambda_2\to0$. This is the trace of the singularity in the asymptotic theory: the expansion behind \eqref{eq:ou} is in powers of $\eta/(\text{gap})$ and is meaningless at the singularity.
+
+\subsection{The mean dynamics has no preference}\label{sec:meanflow}
+The mean flow of \OR{} is $\dot w=\Sigma w-(w^\top\Sigma w)w$, and it can be solved exactly:
+\begin{equation}\label{eq:exact}
+w(t)=\frac{e^{t\Sigma}w_0}{\sqrt{1-\|w_0\|^2+\|e^{t\Sigma}w_0\|^2}}
+\end{equation}
+(write $w=v/s$ with $v=e^{t\Sigma}w_0$; the equation for $s$ becomes $\frac{d}{dt}s^2=\frac{d}{dt}\|v\|^2$). The mean flow of \QR{} and \KR{} is the normalized version $w(t)=e^{t\Sigma}w_0/\|e^{t\Sigma}w_0\|$. In both cases $w(t)\to\Phi(w_0)$, where
+\begin{equation}\label{eq:Phi}
+\Phi(w)=\frac{P_Ew}{\|P_Ew\|}\qquad(P_Ew_0\neq0).
+\end{equation}
+So the deterministic dynamics lands on $\Gam$ at a point fixed by the initialization and then stops: it is neutral along $\Gam$. Whatever the stochastic algorithm does along $\Gam$ is caused by the noise alone.
+
+% =====================================================================================
+\section{Two time scales and the slow diffusion on the singular set}\label{sec:diffusion}
+% =====================================================================================
+
+\begin{idea}
+Away from $\Gam$ the mean flow pulls the iterate in at rate $\eta(\lambda-\lambda_{m+1})$ per step, so after $O(1/(\eta\,\mathrm{gap}))$ steps it sits within $O(\sqrt\eta)$ of $\Gam$ (an Ornstein--Uhlenbeck cloud). Along $\Gam$ there is no restoring force, but the per-sample noise does \emph{not} vanish: $(I-ww^\top)xx^\top w$ has mean zero and size $O(1)$, so each step moves the iterate by $O(\eta)$ in a random tangent direction. A random walk with steps $\eta$ needs $\eta^{-2}$ steps to move a distance $1$. On that time scale, systematic effects of size $\eta^2$ per step, invisible at first order, add up to $O(1)$. Figure~\ref{fig:timescales} shows the two scales.
+\end{idea}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig_timescales.pdf}
+\caption{Two time scales (QR-Oja, $\eta=0.01$, $d=3$, $E$ the plane of the first two coordinates with $\lambda=1$, third eigenvalue $0.3$). Left: the squared distance to $E$ (log-binned averages) relaxes in a few multiples of $1/(\eta\,\mathrm{gap})$ steps to the Ornstein--Uhlenbeck level. Right: the angle inside $E$ keeps diffusing; its natural clock is $\tau=\eta^2n$.}
+\label{fig:timescales}
+\end{figure}
+
+\subsection{One step, to second order}
+The following expansions are elementary (Appendix~\ref{app:onestep}). Put $\|w\|=1$ (for \OR{} write $\|w\|^2=1+\rho$), $P=I-ww^\top$, and decompose the direction change of the update into its component $\alpha$ tangent to the sphere at $w$.
+
+\begin{lemma}[one step]\label{lem:onestep}
+The tangential displacement of the direction $w/\|w\|$ is
+\begin{align*}
+\text{\QR:}\quad &\alpha=\eta\sigma Px-\eta^2\sigma^3Px+O(\eta^3\sigma^5|x|),\\
+\text{\KR:}\quad &\alpha=\eta\sigma Px+O(\eta^3\sigma^3|x|^3),\\
+\text{\OR:}\quad &\alpha=\frac{\eta\sigma Px}{1-\eta\sigma^2\rho}+O(\eta^3\sigma^3|x|^3),
+\end{align*}
+and the normal (radial) part of the displacement only renormalizes. For \OR, $\rho=\|w\|^2-1$ relaxes at rate $2\eta\,w^\top\Sigma w$ to a value of order $\eta$.
+\end{lemma}
+
+The $\eta^2$ term of \QR{} has a simple origin. Write $x=\sigma w+Px$; then $w+\eta\sigma x=(1+\eta\sigma^2)w+\eta\sigma Px$, so after normalization \QR{} is a Riemannian gradient step with the \emph{sample-dependent} step size $\eta/(1+\eta\sigma^2)$. Large samples get smaller steps, and the correlation between the step size and the gradient $\sigma Px$ produces the systematic term $-\eta^2\sigma^3Px$. A Riemannian step retracted by normalization or by the exponential map has no such term (both retractions agree with the geodesic to second order), and neither do \KR{} and, up to $O(\eta\rho)=O(\eta^2)$, \OR.
+
+\subsection{The limit theorem}
+
+\begin{theorem}[slow diffusion on $\Gam$]\label{thm:diffusion}
+Assume $\E\|x\|^8<\infty$ and that the noise is nondegenerate on $\Gam$: $D_{\min}:=\min\E[(a^\top x)^2(b^\top x)^2]>0$ over orthonormal $a,b\in E$. Run \QR, \OR{} or \KR{} with constant step $\eta$ from $w_0$ with $P_Ew_0\neq0$, and let $Y^\eta(\tau)=\Phi(w_{\lfloor\tau/\eta^2\rfloor})$. As $\eta\to0$, $Y^\eta$ converges in distribution (as a process on $[\tau_0,\infty)$, any $\tau_0>0$) to the diffusion on $\Gam$ started at $\Phi(w_0)$ with generator
+\begin{equation}\label{eq:generator}
+\mathcal L_Vg=\big\langle b_V,\grad g\big\rangle+\tfrac12\,a:\Hess g,
+\end{equation}
+where $\grad$ and $\Hess$ are taken on $\Gam$, and
+\begin{equation}\label{eq:coeffs}
+\begin{aligned}
+a(w)&=\PT\,\E\big[(x_E^\top w)^2\,x_Ex_E^\top\big]\,\PT,\\
+b_{\QR}(w)&=-\PT\,\E\big[(x_E^\top w)^3\,x_E\big]=-\grad\Big(\tfrac14\E(x^\top w)^4\Big),\qquad b_{\OR}=b_{\KR}=0.
+\end{aligned}
+\end{equation}
+The limit depends on the law of $x$ only through the fourth moments of $x_E$, and not on the coordinates outside $E$.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+\emph{Case $m=d$} ($\Gam$ is the whole sphere; for \OR{} also track $\rho$). By Lemma~\ref{lem:onestep} and $\E[\sigma Px]=P\Sigma w=0$ on $\Gam$,
+\[
+\E[\alpha\mid w]=\eta^2b_V(w)+O(\eta^3),\qquad \E[\alpha\alpha^\top\mid w]=\eta^2a(w)+O(\eta^3),\qquad \E[|\alpha|^3\mid w]=O(\eta^3),
+\]
+uniformly in $w$ (this is where $\E\|x\|^8<\infty$ enters). For \OR{} the extra drift $\eta^2\rho\,\E[\sigma^3Px]$ is $O(\eta^3)$ because $\rho=O(\eta)$ after a burn-in of $O(1/\eta)$ steps. A second-order Taylor expansion of a smooth $g$ on the sphere then gives $\E[g(w_{n+1})-g(w_n)\mid w_n]=\eta^2\mathcal L_Vg(w_n)+O(\eta^3)$, where the radial correction $-\frac12|\alpha|^2w$ of the normalization is exactly what turns the Euclidean Hessian into the Riemannian one. Convergence of generators of this kind, for chains on a compact manifold with uniformly bounded third moments, implies weak convergence of the time-rescaled chains to the diffusion; this is the standard diffusion approximation for Markov chains \cite[Ch.~7, Thm.~4.1]{ethierkurtz}, see also \cite{kushneryin}.
+
+\emph{Case $m<d$.} The coordinates normal to $E$ follow a fast Ornstein--Uhlenbeck process (rate $\eta(\lambda-\lambda_{m+1})$, size $O(\sqrt\eta)$), while the deterministic flow carries every point to $\Phi(w)$. This is the setting of Katzenberger's theorem on diffusions forced onto a manifold by a large drift \cite{katzenberger1991}, used for SGD by \cite{li2022happens}: the limit on $\Gam$ is driven by $\partial\Phi$ applied to the noise and to the $O(\eta^2)$ mean increments, plus $\frac12\partial^2\Phi$ applied to the full noise covariance. Here $\Phi(w)=P_Ew/\|P_Ew\|$ depends on $w$ only through $P_Ew$, so $\partial\Phi$ annihilates $E^\perp$ and every second derivative of $\Phi$ involving an $E^\perp$ direction vanishes. Only the $E$-tangential parts of the noise and of the second-order mean survive; they are given by \eqref{eq:coeffs}, with $x$ replaced by $x_E$ because $P_T$ kills $E^\perp$.
+\end{proof}
+
+\begin{remark}[the first-order equivalence breaks at second order]\label{rem:secondorder}
+Question~1 of the project asks to show that one Oja step is, to first order in $\eta$, a retracted stochastic Riemannian gradient step. Theorem~\ref{thm:diffusion} shows this identification is exact for the mean flow and the noise covariance, and incomplete at second order. At a nondegenerate optimum the second-order terms change the stationary error by a relative $O(\eta)$. On a singular set they are the \emph{only} systematic force, and they change the stationary law at order $1$ (Section~\ref{sec:selection}).
+\end{remark}
+
+\begin{remark}[two kinds of degeneracy]\label{rem:gauge}
+For $k$-dimensional Oja there is a second, ever-present degeneracy: rotating the basis $W\mapsto WQ$ does not change the subspace (a fiber of the parameter-function map $W\mapsto WW^\top$). At the optimum the per-sample noise has no component along this fiber, so the motion there is only $O(\eta^3)$ per step \cite{drift2025}. The degeneracy studied here is of a different kind: points of $\Gam$ are \emph{different functions} (different principal directions), the per-sample noise along $\Gam$ does not vanish, and the motion is $O(\eta^2)$ per step.
+\end{remark}
+
+% =====================================================================================
+\section{Which point of the singular set? The selection law}\label{sec:selection}
+% =====================================================================================
+
+\subsection{Existence, uniqueness, $\eta$-independence}
+
+\begin{theorem}[selection law]\label{thm:stationary}
+Under the assumptions of Theorem~\ref{thm:diffusion}, $\mathcal L_V$ has a unique invariant probability measure $\pi_V$ on $\Gam$, with a smooth positive density. As $\eta\to0$, the stationary laws of the chains, mapped to $\Gam$ by $\Phi$, converge to $\pi_V$. In particular the limit does not depend on $\eta$. If the law of $x_E$ is invariant under all rotations of $E$ (for example, $x$ Gaussian), then $\pi_V$ is uniform for all three methods.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+$a\ge D_{\min}\PT$ makes $\mathcal L_V$ uniformly elliptic on the compact manifold $\Gam$, so it has a unique invariant probability measure with smooth positive density (a standard fact for nondegenerate diffusions on compact manifolds). Each chain has at least one invariant probability measure $\pi_\eta$ (for \QR{} and \KR{} the state space is the compact sphere and the transition kernel is Feller; for \OR{} the norm stays within $O(\eta)$ of $1$), and for $m<d$ these measures concentrate within $O(\sqrt\eta)$ of $\Gam$. Any weak limit of $\pi_\eta\circ\Phi^{-1}$ as $\eta\to0$ is invariant for $\mathcal L_V$, because $\E_{\pi_\eta}[g(w_{n+1})-g(w_n)]=0$ and the generator expansion gives $\E_{\pi_\eta}[\mathcal L_Vg]=O(\eta)$; by uniqueness the limit is $\pi_V$. For rotation-invariant data, $a$ and $b_V$ are equivariant under the rotations of $E$, so the rotated measure is again invariant; uniqueness and transitivity of the rotation group on $\Gam$ force $\pi_V$ to be uniform. For Gaussian data one sees it directly: by Isserlis' formula $a=\lambda^2\PT$ and $\E[(x^\top w)^3x]=3\lambda^2\,w$, so $b_{\QR}=0$ and the limit is Brownian motion on $\Gam$.
+\end{proof}
+
+So Gaussian data reproduce the Gibbs answer (uniform), and any departure from uniformity is caused by \emph{non-Gaussian} noise. The next two theorems compute it.
+
+\subsection{One-dimensional singular sets: the exact law}
+
+When $m=2$, $\Gam$ is a circle and the limit is a one-dimensional diffusion, so its stationary law can be written down. Parametrize $\Gam$ by $w_\theta=\cos\theta\,e_1+\sin\theta\,e_2$ with unit tangent $e_\theta=-\sin\theta\,e_1+\cos\theta\,e_2$, and put
+\begin{equation}\label{eq:fD}
+f(\theta)=C(w_\theta,w_\theta,w_\theta,w_\theta),\qquad D(\theta)=\E\big[(w_\theta^\top x)^2(e_\theta^\top x)^2\big]=\lambda^2+C(w_\theta,w_\theta,e_\theta,e_\theta).
+\end{equation}
+$D$ is the variance of the angular noise and $f$ is the non-Gaussian part of the fourth moment $\E(w_\theta^\top x)^4=3\lambda^2+f(\theta)$. Differentiating $f$ twice (using $w_\theta'=e_\theta$, $e_\theta'=-w_\theta$) gives the identity
+\begin{equation}\label{eq:fourier}
+C(w_\theta,w_\theta,e_\theta,e_\theta)=\tfrac1{12}\big(f''+4f\big).
+\end{equation}
+A quartic form on the circle has Fourier modes $0,2,4$ only: $f(\theta)=a_0+A_2\cos(2\theta-\varphi_2)+A_4\cos(4\theta-\varphi_4)$, and \eqref{eq:fourier} gives
+\begin{equation}\label{eq:Dfourier}
+D(\theta)=\lambda^2+\tfrac{a_0}3-A_4\cos(4\theta-\varphi_4).
+\end{equation}
+
+\begin{theorem}[exact selection law for $m=2$]\label{thm:m2}
+With $D,f$ as above, the stationary densities on the circle $\Gam$ are
+\begin{align}
+\text{\OR, \KR:}\quad & p(\theta)\ \propto\ \frac1{D(\theta)},\label{eq:pOja}\\
+\text{\QR:}\quad & p(\theta)\ \propto\ \frac1{D(\theta)}\exp\Big(-\frac12\int_0^\theta\frac{f'(s)}{D(s)}\,ds\Big)
+\ =\ \frac1{\sqrt{D(\theta)}}\,\exp\Big(A_2\int_0^\theta\frac{\sin(2s-\varphi_2)}{D(s)}\,ds\Big).\label{eq:pQR}
+\end{align}
+Both are $\pi$-periodic, and the stationary probability current vanishes.
+\end{theorem}
+
+\begin{proof}
+In the coordinate $\theta$ the generator \eqref{eq:generator} is $b(\theta)\partial_\theta+\frac12D(\theta)\partial_\theta^2$, with $b=0$ for \OR, \KR{} and $b=-\E[(w_\theta^\top x)^3(e_\theta^\top x)]=-C(w_\theta,w_\theta,w_\theta,e_\theta)=-\frac14f'$ for \QR{} (the Gaussian part of the expectation is $3\lambda\cdot\lambda\langle w_\theta,e_\theta\rangle=0$). A stationary density solves $\big(\frac12Dp\big)'-bp=-J$ for a constant current $J$. With $J=0$ the solution is $p\propto D^{-1}\exp\int 2b/D$, which is \eqref{eq:pOja} and the first form of \eqref{eq:pQR}. It is periodic, hence the stationary law (unique by Theorem~\ref{thm:stationary}), provided $\oint f'/D=0$. Split $f'$ by Fourier modes. The mode-$4$ part is $-4A_4\sin(4\theta-\varphi_4)=-D'(\theta)$, by \eqref{eq:Dfourier}, so its integral against $1/D$ is $-\log D$, which is periodic. The mode-$2$ part changes sign under $\theta\mapsto\theta+\pi/2$ while $D$ does not, so its integral over a period is $0$. The same computation gives the second form of \eqref{eq:pQR}: the mode-$4$ part contributes $\exp(\frac12\log D)=D^{1/2}$.
+\end{proof}
+
+\begin{example}[whitened ICA data]\label{ex:ica}
+Let $x=s_1e_1+s_2e_2$ with independent standardized sources of excess kurtosis $\kappa_1,\kappa_2$ ($\lambda=1$, $\Sigma=I$, $\Gam$ the whole unit circle). Then $f=\kappa_1\cos^4\theta+\kappa_2\sin^4\theta$, so $A_2=\frac{\kappa_1-\kappa_2}2$, $A_4=\frac{\kappa_1+\kappa_2}8$, and
+\[
+D(\theta)=1+\tfrac{\kappa_1+\kappa_2}{4}\sin^22\theta .
+\]
+For equal kurtoses ($A_2=0$):
+\[
+p_{\OR}=p_{\KR}\ \propto\ \Big(1+\tfrac\kappa2\sin^22\theta\Big)^{-1},\qquad p_{\QR}\ \propto\ \Big(1+\tfrac\kappa2\sin^22\theta\Big)^{-1/2}:
+\]
+the \QR{} law is the square root of the \OR{} law. For Laplace sources ($\kappa=3$) the density on an independent-component axis is $2.5$ times the density on a diagonal for \OR, and $\sqrt{2.5}\approx1.58$ times for \QR; for uniform sources ($\kappa=-1.2$) the axes are the \emph{least} likely directions. So constant-step PCA on whitened data does a weak, $\eta$-independent form of ICA, although its mean dynamics only sees second moments. When $\kappa_1\ne\kappa_2$, the \OR{} law depends only on $\kappa_1+\kappa_2$ (it is blind to the mode-$2$ part of $f$), while the \QR{} law is tilted toward the axis with the smaller kurtosis, the direction of smaller fourth moment favored by the drift $-\grad\frac14\E(x^\top w)^4$. Figures~\ref{fig:2d} and~\ref{fig:mixture} compare these laws with simulations.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig_2d.pdf}
+\caption{Stationary laws on the singular circle for whitened two-source data, $\eta=0.01$, $2\times10^8$ steps each. Markers: simulated histograms (every third bin shown) of QR-Oja, Krasulina, and Oja's rule; curves: Theorem~\ref{thm:m2}. Left: uniform sources ($\kappa=-1.2$), axes disfavored. Right: three-point sources $s\in\{0,\pm\sqrt6\}$ ($\kappa=+3$), axes favored. The mean dynamics and the loss are identical in both panels (and $\Sigma=I$); only the fourth cumulant differs.}
+\label{fig:2d}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\textwidth]{fig_mixture.pdf}
+\caption{A cumulant without reflection symmetry: three three-point sources ($\kappa=3$) along directions at $0^\circ,60^\circ,140^\circ$ with weights $1,0.7,0.5$, whitened. Both the mode-$2$ and the mode-$4$ parts of $f$ are present with unrelated phases. QR-Oja follows \eqref{eq:pQR}, Krasulina follows \eqref{eq:pOja}; each misses the other's curve.}
+\label{fig:mixture}
+\end{figure}
+
+\subsection{Higher-dimensional singular sets: the law to first order}
+
+For $m\ge3$ the stationary equation is a partial differential equation on the sphere $\Gam=S^{m-1}$ and we do not know a closed form. Its first-order solution in the cumulant is explicit, and it already shows a sharp qualitative difference between the methods.
+
+\begin{theorem}[first-order selection law]\label{thm:firstorder}
+For every $m\ge2$, the stationary density of $\mathcal L_V$ with respect to the uniform law on $\Gam=S(E)$ is
+\[
+p_V(w)=1+q_V(w)-\E_{\mathrm{unif}}[q_V]+O(\|\Ct\|^2),\qquad
+q_V(w)=\beta_V\,\Ct(w,w,w,w)-\tr_1\Ct(w,w),
+\]
+where $\beta_{\QR}=m/4$ and $\beta_{\OR}=\beta_{\KR}=(m+2)/4$.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Divide the generator by $\lambda^2$. By \eqref{eq:coeffs} and Isserlis, $a/\lambda^2=\PT+A_1$ and $b_V/\lambda^2=b_1$, where $A_1=\PT\Ct(w,w,\cdot,\cdot)\PT$, $b_1=-\PT\Ct(w,w,w,\cdot)$ for \QR, and $b_1=0$ otherwise. The unperturbed generator $\frac12\Delta_\Gam$ (Brownian motion) has the uniform law as invariant measure, and $p=1+q$ is invariant to first order iff the adjoint equation holds at first order:
+\begin{equation}\label{eq:poisson}
+\tfrac12\Delta_\Gam\,q=\divg b_1-\tfrac12\divg\divg A_1 .
+\end{equation}
+Both sides are linear in $\Ct$ and equivariant under rotations of $E$, and the symmetric $4$-tensors $v^{\otimes4}$ ($v\in\Gam$) span all symmetric $4$-tensors. So it suffices to solve \eqref{eq:poisson} for $\Ct=\kappa v^{\otimes4}$. Then everything is a function of $t=\langle v,w\rangle$, and \eqref{eq:poisson} reduces to an ordinary differential equation in $t$. Appendix~\ref{app:firstorder} computes both sides and finds the solution $q=\kappa(\beta_Vt^4-t^2)$. Summing over $\Ct=\sum_r\kappa_rv_r^{\otimes4}$ gives $q_V=\beta_V\Ct(w^{\otimes4})-\tr_1\Ct(w,w)$. For $m=2$ the formula agrees with Theorem~\ref{thm:m2} expanded to first order, and for $m=2,3,4$ we verified \eqref{eq:poisson} symbolically in exact arithmetic for random (non-ICA) tensors $\Ct$ (Appendix~\ref{app:numerics}).
+\end{proof}
+
+\begin{corollary}[the preference flips with the method and the dimension]\label{cor:flip}
+Let $x_E$ have one non-Gaussian independent direction $v$ with excess kurtosis $\kappa$, so $\Ct=\kappa v^{\otimes4}$. To first order, the density on $\Gam$ at $v$ exceeds the density at any direction orthogonal to $v$ by $\kappa(\beta_V-1)$, that is,
+\[
+\text{\QR:}\ \ \kappa\Big(\frac m4-1\Big),\qquad\qquad \text{\OR, \KR:}\ \ \kappa\,\frac{m-2}4 .
+\]
+For $m=2,3$, QR-Oja is pushed away from super-Gaussian directions and toward sub-Gaussian ones; for $m\ge3$, Oja's rule and Krasulina do the opposite. For $m=3$ the methods prefer opposite points of the same singular set.
+\end{corollary}
+
+Table~\ref{tab:m3} checks Corollary~\ref{cor:flip} far outside the perturbative regime (one Laplace-type source with $\kappa=3$, one uniform source with $\kappa=-1.2$, one Gaussian source, $m=3$). The signs predicted at first order persist, while the exact limit law (computed numerically, Appendix~\ref{app:numerics}) matches the simulations quantitatively.
+
+\begin{corollary}[the selection law is not a Gibbs law]\label{cor:notgibbs}
+Two data distributions with the same covariance define the same loss and the same Gibbs and Bayes-type measures, which are uniform on $\Gam$ (Section~\ref{sec:singular}). Their selection laws differ whenever their fourth cumulants on $E$ differ. Conversely, the same data induce different selection laws for \QR{} and for \OR{}/\KR, three methods with the same mean flow and the same gradient-noise covariance.
+\end{corollary}
+
+% =====================================================================================
+\section{Near the singularity: the Bingham crossover and the resolution of Oja's method}\label{sec:near}
+% =====================================================================================
+
+A real covariance is rarely exactly degenerate. What matters in practice is a small gap, and the question is when the algorithm notices it. Theorem~\ref{thm:diffusion} answers this once the gap is measured in units of $\eta$.
+
+\begin{theorem}[Bingham law]\label{thm:bingham}
+Let $x$ be Gaussian with $\Sigma_E=\lambda I+\eta\hat\Delta$ for a fixed symmetric $\hat\Delta$ on $E$ (the other eigenvalues stay below $\lambda$). For each of \QR, \OR, \KR, the limit in Theorem~\ref{thm:diffusion} holds with $a=\lambda^2\PT$ and drift $b=\grad_\Gam\big(\tfrac12w^\top\hat\Delta w\big)$, and the selection law is the Bingham distribution
+\begin{equation}\label{eq:bingham}
+p(w)\ \propto\ \exp\Big(\frac{w^\top\hat\Delta w}{\lambda^2}\Big)=\exp\Big(\frac{w^\top(\Sigma_E-\lambda I)w}{\eta\lambda^2}\Big)\qquad(w\in\Gam).
+\end{equation}
+For non-Gaussian data the same drift is added to $b_V$ in \eqref{eq:coeffs}.
+\end{theorem}
+
+\begin{proof}
+The mean increment per step is now $\eta\PT\Sigma w=\eta^2\PT\hat\Delta w$, which adds $\PT\hat\Delta w=\grad(\frac12w^\top\hat\Delta w)$ to the drift; all other terms are as in Theorem~\ref{thm:diffusion}, with corrections of relative order $\eta$. For Gaussian data $b_V=0$ and $a=\lambda^2\PT$ (Theorem~\ref{thm:stationary}). The generator $\langle\grad U,\grad\cdot\rangle+\frac{\lambda^2}2\Delta_\Gam$ with $U=\frac12w^\top\hat\Delta w$ is reversible with respect to $e^{2U/\lambda^2}$.
+\end{proof}
+
+\begin{corollary}[crossover and resolution]\label{cor:resolution}
+For $m=2$, Gaussian data, and eigenvalues $\lambda_1=\lambda+\delta$, $\lambda_2=\lambda$ with $\delta=O(\eta)$, let $\kappa_B=\delta/(\eta\lambda^2)$. Then
+\[
+\E\cos^2\angle(w,u_1)=\frac12\Big(1+\frac{I_1(\kappa_B/2)}{I_0(\kappa_B/2)}\Big)=
+\begin{cases}\tfrac12+\tfrac{\kappa_B}8+O(\kappa_B^2), & \kappa_B\to0,\\[2pt] 1-\dfrac1{2\kappa_B}+O(\kappa_B^{-2}), & \kappa_B\to\infty,\end{cases}
+\]
+with $I_0,I_1$ modified Bessel functions. For $\kappa_B\gg1$ this gives $\E\sin^2\angle(w,u_1)\approx\eta\lambda^2/(2\delta)$, the Ornstein--Uhlenbeck formula \eqref{eq:ou}. For $\kappa_B\ll1$ the iterate is close to uniform on $\Gam$. The crossover happens at
+\[
+\delta^\star\approx\eta\lambda^2,
+\]
+which is the eigengap resolution of constant-step Oja: below $\delta^\star$ the landscape is effectively singular for the algorithm.
+\end{corollary}
+
+\begin{proof}
+On the circle, $w^\top\hat\Delta w=\frac\delta\eta\cos^2\theta$ up to a constant, so $p\propto e^{\kappa_B\cos^2\theta}=e^{\kappa_B/2}e^{(\kappa_B/2)\cos2\theta}$. Hence $\E\cos2\theta=I_1(\kappa_B/2)/I_0(\kappa_B/2)$, and the expansions follow from those of $I_0,I_1$.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\textwidth]{fig_bingham.pdf}
+\caption{Bingham crossover: alignment of the iterate with the top eigenvector against the gap in units of $\eta\lambda_1\lambda_2$ (Gaussian data, $\Sigma=\diag(1+\delta,1,0.5)$, $6\times10^2$ units of $\tau$ per point). Points for three step sizes collapse onto one curve, as predicted. Dotted: Ornstein--Uhlenbeck (Hessian/noise-covariance) asymptote.}
+\label{fig:bingham}
+\end{figure}
+
+\begin{remark}[Gibbs, exactly, but only for Gaussian data]
+\eqref{eq:bingham} is the Gibbs measure $e^{f(w)/T}$ of the loss restricted to $\Gam$, at temperature $T=\eta\lambda^2/2$. So near a singularity the familiar Gibbs picture of SGD is \emph{exact} for Gaussian data. For non-Gaussian data it acquires the cumulant factor of Theorems~\ref{thm:m2}--\ref{thm:firstorder}, which is not small: it is independent of $\eta$. In singular learning theory, a posterior at sample size $n$ cannot resolve curvature below about $1/n$; here $\eta\lambda^2$ plays the role of $1/n$.
+\end{remark}
+
+% =====================================================================================
+\section{Points where the noise vanishes}\label{sec:onehot}
+% =====================================================================================
+
+In overparameterized networks some minima are special because every per-sample gradient vanishes there (interpolation), and SGD is known to favor such dynamically stable minima \cite{wu2018}. The toy model has an exact analogue. If $D$ vanishes at some points of $\Gam$, these points are invisible to the loss but not to the noise. Whether they attract the iterates is again decided at second order.
+
+\begin{proposition}[one-hot data: exact at every step size]\label{prop:onehot}
+Let $d=2$ and $x=\sqrt2\,s\,e_J$ with $s=\pm1$ and $J\in\{1,2\}$ independent and uniform. (This is Rademacher data $x\in\{\pm1\}^2$ rotated by $45^\circ$.) Then $\Sigma=I$, so $\Gam$ is the whole circle, and the noise $(I-ww^\top)xx^\top w$ vanishes exactly when $w$ is an axis. Write $w_n=(\cos\varphi_n,\sin\varphi_n)$, $y_n=\log|\tan\varphi_n|$, $c=\cos\varphi_n$, $s=\sin\varphi_n$.
+\begin{enumerate}[label=(\alph*)]
+  \item \QR: $y_{n+1}=y_n\pm\log(1+2\eta)$, each sign with probability $\frac12$. So $(y_n)$ is a simple symmetric random walk. The iterate is null-recurrent: it has no stationary distribution, it visits every point of its lattice $y_0+\log(1+2\eta)\,\mathbb Z$ infinitely often (so it keeps coming back from arbitrarily close to the axes), and the fraction of time it spends in any bounded set of $y$-values tends to $0$. Its invariant measure is uniform in $y$, which in the limit $\eta\to0$ is the non-normalizable density $\propto1/|\sin2\varphi|$ in $\varphi$.
+  \item \KR: $y_{n+1}-y_n$ equals $\log\frac{1+2\eta c^2}{1-2\eta s^2}$ or $\log\frac{1-2\eta c^2}{1+2\eta s^2}$, each with probability $\frac12$. Its conditional mean $\frac12\log\frac{1-4\eta^2c^4}{1-4\eta^2s^4}$ has the sign of $y_n$ and tends to $\pm\frac12\log\frac1{1-4\eta^2}$ as $y_n\to\pm\infty$. Hence, for $0<\eta<\frac12$, $|y_n|\to\infty$ almost surely: $w_n$ converges almost surely to one of the noise-free points $\pm e_1,\pm e_2$, exponentially fast, with $|y_n|/n\to\frac12\log\frac1{1-4\eta^2}\approx2\eta^2$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) If $J=1$, then $w+\eta xx^\top w=(c(1+2\eta),\,s)$, so $\tan\varphi$ is divided by $1+2\eta$; if $J=2$ it is multiplied by $1+2\eta$. Normalization does not change the angle. (b) For $J=2$, $\sigma=\sqrt2\,s$ and $w+\eta(\sigma x-\sigma^2w)=\big(c(1-2\eta s^2),\,s(1+2\eta c^2)\big)$; for $J=1$, it is $\big(c(1+2\eta s^2),\,s(1-2\eta c^2)\big)$. The mean of the increment is half the sum of the two logarithms. Since the increments are bounded and the drift is bounded away from $0$ and points outward for $|y|$ large, a standard argument for random walks with drift (e.g.\ Lamperti's criteria) shows that $|y_n|\to\infty$ almost surely and gives the stated rate.
+\end{proof}
+
+Oja's rule behaves like \KR{} up to $O(\eta)$ corrections, by Theorem~\ref{thm:diffusion}. The diffusion limit explains both behaviors. By \eqref{eq:fD}, $D(\theta)=\sin^22\theta$ (measuring $\theta$ from an axis), so near an axis the angular noise has standard deviation $2\eta|\theta|$ per step and $\log|\theta|$ has Itô drift $-\frac12\cdot4=-2$ per unit $\tau$. For \OR{} and \KR{} this is the whole story: the noise-free points attract. For \QR{} the drift $b=-\frac14f'=\frac12\sin4\theta\approx2\theta$ exactly cancels it, which is the critical, null-recurrent case (and \eqref{eq:pQR} gives $p\propto1/|\sin2\theta|$). The same computation in $d$ dimensions, for $x=\sqrt d\,s\,e_J$ and $w$ near an axis, gives the drift $\frac1d\log(1-\eta^2d^2)<0$ per step for $\log|w_j|$ under \KR, and $0$ under \QR. Figure~\ref{fig:onehot} confirms these rates.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig_onehot.pdf}
+\caption{One-hot data, $\eta=0.01$, started on the diagonal ($y=0$), $200$ chains of $2\times10^5$ steps. Left: sample paths of $y=\log|\tan\varphi|$; Krasulina escapes ballistically to an axis, QR-Oja wanders. Right: $\E|y|$. QR-Oja follows the simple symmetric random walk of Proposition~\ref{prop:onehot}(a) exactly; Krasulina and Oja's rule follow the drift of part (b).}
+\label{fig:onehot}
+\end{figure}
+
+% =====================================================================================
+\section{Subspaces: the same mechanism on Grassmannians}\label{sec:grass}
+% =====================================================================================
+
+For the $k$-dimensional problem the singular set is a Grassmannian: if the top eigenvalue has multiplicity $m>k$, every $k$-dimensional subspace of $E$ is optimal, $\Gam_k=\Gr(k,E)$. Represent a subspace by an orthonormal basis $W\in\R^{d\times k}$ and its projector $P=WW^\top$.
+
+\begin{proposition}[Grassmannian drift]\label{prop:grass}
+For QR-Oja $W\leftarrow\mathrm{qr}(W+\eta xx^\top W)$ and Oja's subspace rule $W\leftarrow W+\eta(I-WW^\top)xx^\top W$, the subspace moves on the scale $\tau=\eta^2n$ by a diffusion on $\Gr(k,E)$ with diffusion tensor given by the covariance of the horizontal noise $\xi=(P_E-P)xx^\top W$, and with drift (in horizontal form)
+\[
+b_{\QR}=-(P_E-P)\,\E\big[(x^\top Px)\,xx^\top\big]\,W=-\grad_{\Gr}\Big(\tfrac14\E\big[(x^\top Px)^2\big]\Big),\qquad b_{\textsf{Oja-subspace}}=0 .
+\]
+For Gaussian data both drifts vanish and the diffusion is isotropic with coefficient $\lambda^2$, so the selection law is uniform; with a splitting $\Sigma_E=\lambda I+\eta\hat\Delta$ it is the matrix Bingham law $\propto\exp(\tr(P\hat\Delta)/\lambda^2)$.
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+The new subspace $\mathrm{span}((I+\eta xx^\top)W)$ is the graph, over $\mathrm{span}\,W$, of the linear map
+\[
+A=\eta(I-P)xx^\top P-\eta^2(x^\top Px)(I-P)xx^\top P+O(\eta^3),
+\]
+obtained by solving the $\mathrm{span}\,W$-component of $(I+\eta xx^\top)v$ for $v$. The graph chart of the Grassmannian agrees with Riemannian normal coordinates to second order (in terms of principal angles, $A=\tan\Theta$), so the drift is the mean of the $\eta^2$ term, restricted to $E$. For Oja's subspace rule, $W^\top W=I+O(\eta)$ and the graph map is $\eta(I-P)xx^\top P+O(\eta^3)$. For Gaussian data $\E[(x^\top Px)^2]=(\tr P\Sigma)^2+2\tr(P\Sigma P\Sigma)$ is constant on $\Gr(k,E)$, and Isserlis' formula makes the noise covariance isotropic.
+\end{proof}
+
+Table~\ref{tab:k2} illustrates the proposition for $d=4$, $k=2$, $\Sigma=I$: both methods prefer subspaces aligned with super-Gaussian coordinate axes, but by different amounts, while Gaussian data give the uniform value.
+
+% =====================================================================================
+\section{Experiments}\label{sec:experiments}
+% =====================================================================================
+
+All simulations run the three updates exactly as written (Appendix~\ref{app:numerics}). The predictions are the $\eta\to0$ laws: exact for $m=2$ (Theorem~\ref{thm:m2}) and computed numerically from the limit generator for $m=3$. Error bars are standard errors from $40$--$50$ batch means. We summarize what each experiment shows.
+
+\paragraph{The law is $\eta$-independent and depends only on the fourth cumulant (Table~\ref{tab:eta}).} On the singular circle the selection law is summarized by $\E\cos4\theta$. Changing $\eta$ by a factor of $4$ leaves it unchanged within error bars. Bounded three-point sources and Laplace sources, which share $\kappa=3$ but differ in all higher moments, give the same limit. The table also shows how small the finite-$\eta$ corrections are for \QR. Its step $\eta/(1+\eta\sigma^2)$ saturates on large samples, which makes it robust to heavy tails.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lllcccc@{}}
+\toprule
+data (both sources) & method & theory & $\eta=0.02$ & $\eta=0.01$ & $\eta=0.005$\\
+\midrule
+uniform ($\kappa=-1.2$) & \QR & $-0.113$ & $-0.112\,(6)$ & $-0.117\,(6)$ & $-0.114\,(7)$\\
+ & \KR & $-0.225$ & $-0.236\,(6)$ & $-0.229\,(6)$ & $-0.221\,(6)$\\
+ & \OR & $-0.225$ & & $-0.224\,(3)^{*}$ & \\
+three-point ($\kappa=+3$) & \QR & $+0.113$ & $+0.125\,(4)$ & $+0.119\,(4)$ & $+0.112\,(4)$\\
+ & \KR & $+0.225$ & $+0.236\,(4)$ & $+0.230\,(4)$ & $+0.230\,(3)$\\
+Laplace ($\kappa=+3$) & \QR & $+0.113$ & $+0.103\,(5)$ & $+0.108\,(5)$ & $+0.116\,(4)$\\
+ & \KR & $+0.225$ & $+0.213\,(4)$ & $+0.226\,(3)$ & $+0.222\,(4)$\\
+\bottomrule
+\end{tabular}
+\caption{$\E\cos4\theta$ under the stationary law on the singular circle (whitened two-source data; $5000$ units of $\tau$ per entry, $^{*}20000$). Standard errors in units of the last digit in parentheses. For Gaussian data the value is $0$. (The values for $\kappa=-1.2$ and $\kappa=3$ are exact negatives: $1-0.6\sin^22\theta$ and $1+1.5\sin^22\theta$ are proportional after a shift by $\pi/4$.)}
+\label{tab:eta}
+\end{table}
+
+\paragraph{Three dimensions: sign flips and block locality (Table~\ref{tab:m3}).} With $m=3$ and sources of kurtosis $(3,-1.2,0)$ along the axes, QR-Oja avoids the super-Gaussian axis ($\E u_1^4=0.14<0.2$) and favors the sub-Gaussian one. Krasulina and Oja's rule do the reverse (Corollary~\ref{cor:flip}). The simulations match the exact limit law, and the first-order formula gets every sign right but not the magnitudes at $|\kappa|=3$. Adding a fourth coordinate outside $E$ that is statistically dependent on the first source (they share a random scale) changes nothing, as Theorem~\ref{thm:diffusion} predicts. For Laplace-type data, Krasulina and Oja's rule converge to the limit more slowly in $\eta$ (their steps do not saturate), while the bounded source with the same $\kappa$ matches already at $\eta=0.01$.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & & $\E u_1^4$ & $\E u_2^4$ & $\E u_3^4$\\
+ & & Laplace-type, $\kappa=3$ & uniform, $\kappa=-1.2$ & Gaussian\\
+\midrule
+ & uniform law on $\Gam$ & $0.200$ & $0.200$ & $0.200$\\
+\midrule
+\QR & exact limit law & $0.140$ & $0.273$ & $0.198$\\
+ & first-order formula & $0.070$ & $0.309$ & $0.241$\\
+ & simulation, $\eta=0.01$ & $0.138\,(2)$ & $0.275\,(3)$ & $0.199\,(2)$\\
+ & \quad + dependent 4th coordinate & $0.139$ & $0.272$ & $0.202$\\
+ & \quad three-point source for $u_1$ & $0.138\,(2)$ & $0.273\,(3)$ & $0.200\,(2)$\\
+\midrule
+\OR, \KR & exact limit law & $0.230$ & $0.186$ & $0.200$\\
+ & first-order formula & $0.245$ & $0.182$ & $0.200$\\
+ & limit SDE, simulated directly & $0.230\,(2)$ & $0.188\,(2)$ & $0.199\,(2)$\\
+ & \KR, three-point for $u_1$, $\eta=0.01$ & $0.228\,(2)$ & $0.189\,(2)$ & $0.197\,(2)$\\
+ & \KR, Laplace-type, $\eta=0.01$ & $0.220\,(2)$ & $0.195\,(2)$ & $0.199\,(2)$\\
+ & \KR, Laplace-type, $\eta=0.005$ & $0.226\,(1)$ & $0.186\,(1)$ & $0.204\,(1)$\\
+ & \OR, Laplace-type, $\eta=0.01$ & $0.219\,(2)$ & $0.190\,(2)$ & $0.205\,(2)$\\
+\bottomrule
+\end{tabular}
+\caption{Selection law on the singular $2$-sphere ($m=d=3$, $\Sigma=I$, sources along the axes; $u=w$). Simulations: $10^4$ units of $\tau$ (Laplace-type at $\eta=0.005$: $3\times10^4$). The ``exact limit law'' is the stationary law of \eqref{eq:generator}, computed by a converged Galerkin method.}
+\label{tab:m3}
+\end{table}
+
+\paragraph{Near-singular spectra (Figure~\ref{fig:bingham}).} The alignment with the top eigenvector depends on $\delta$ and $\eta$ only through $\delta/(\eta\lambda_1\lambda_2)$ and follows the Bingham curve, for QR-Oja at three step sizes and for Oja's rule. It reaches the Hessian/noise-covariance prediction only once $\delta\gtrsim4\eta\lambda^2$.
+
+\paragraph{Noise-vanishing points (Figure~\ref{fig:onehot}) and time scales (Figure~\ref{fig:timescales}).} Both agree with Proposition~\ref{prop:onehot} and Theorem~\ref{thm:diffusion}. In the Gaussian degenerate case, the mean squared angular displacement along $\Gam$ grows like $\lambda^2\tau$ (measured slope $0.86$--$1.04$ with $400$ chains).
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+data (4 independent sources) & Gaussian & Laplace & three-point ($\kappa=3$)\\
+\midrule
+QR-Oja & $1.333$ & $1.399$ & $1.408$\\
+Oja's subspace rule & $1.333$ & $1.441$ & $1.443$\\
+\bottomrule
+\end{tabular}
+\caption{$k=2$ subspaces of whitened data in $d=4$ ($\Gam_2=\Gr(2,4)$): stationary mean of the axis-alignment $\sum_iP_{ii}^2$, which is $4/3$ under the uniform law and $2$ for coordinate planes ($\eta=0.01$, $3000$ units of $\tau$; statistical error about $0.003$).}
+\label{tab:k2}
+\end{table}
+
+% =====================================================================================
+\section{Related work}\label{sec:related}
+% =====================================================================================
+
+\paragraph{Streaming PCA.} Convergence of Oja's and Krasulina's methods has been analyzed with an eigengap \cite{oja1982,krasulina1969,balsubramani2013,jain2016,li2017diffusion} and without one \cite{shamir2016,allenzhu2017}; averaging is analyzed in \cite{tripuraneni2018}. Gap-free bounds show that the iterate reaches a large Rayleigh quotient, i.e.\ gets close to $\Gam$. They say nothing about \emph{where on $\Gam$} it goes, which is our subject. Diffusion approximations of Oja's method \cite{li2017diffusion} assume a gap and describe the Ornstein--Uhlenbeck regime of Section~\ref{sec:baseline}. The mean flow is classical \cite{yan1994}.
+
+\paragraph{SGD near manifolds of minima.} \cite{blanc2020,damian2021} found that label-noise SGD drifts along manifolds of minima toward flatter points, and \cite{li2022happens} gave a general limiting SDE on the manifold via Katzenberger's theorem \cite{katzenberger1991}, which is also the tool in our proof of Theorem~\ref{thm:diffusion}. Related analyses of long-run and stationary distributions of SGD include \cite{wojtowytsch2023,ziyin2023,azizian2024}. In our model the coefficients of the limiting SDE are explicit, which lets us compute the selection law and isolate the two quantities that decide it: the fourth cumulant of the data and the second-order structure of the update. Drift of Oja-rule weights along the basis-rotation symmetry is studied in \cite{drift2025} (see Remark~\ref{rem:gauge}).
+
+\paragraph{Higher moments and Hebbian learning.} Nonlinear Hebbian rules extract independent components through higher moments \cite{hyvarinen2001}. Example~\ref{ex:ica} shows that the \emph{linear} rule with a constant step size already has a weak, $\eta$-independent bias of this kind once the covariance is degenerate.
+
+\paragraph{Singular learning theory.} \cite{watanabe2009,lau2023llc}. Our results concern the algorithm rather than the posterior. Section~\ref{sec:singular} and Corollary~\ref{cor:notgibbs} show that, even on the simplest singular set, the two can disagree.
+
+% =====================================================================================
+\section{Discussion}\label{sec:discussion}
+% =====================================================================================
+
+\paragraph{What the toy model teaches about singular landscapes.}
+\begin{enumerate}
+  \item \emph{On a singular set, the loss stops talking and second-order effects decide.} The selection law is governed by the fourth cumulant of the data and by $O(\eta^2)$ terms of the update. Both are invisible to the mean flow, to the Hessian, and to the gradient-noise covariance. The resulting preference is $O(1)$ and does not vanish as $\eta\to0$.
+  \item \emph{Gaussian-noise models are special.} Langevin and Gibbs descriptions of SGD give the right answer exactly when the noise is Gaussian-like (Theorems~\ref{thm:stationary},~\ref{thm:bingham}), and the wrong one otherwise (Corollary~\ref{cor:notgibbs}).
+  \item \emph{Methods that agree to first order can disagree completely.} QR-Oja and Oja's rule prefer opposite points in $m=3$ (Corollary~\ref{cor:flip}), and they differ qualitatively at noise-vanishing points (Proposition~\ref{prop:onehot}).
+  \item \emph{The step size is a resolution.} Eigengaps below $\eta\lambda^2$ are effectively singular for the algorithm (Corollary~\ref{cor:resolution}), much as curvature below $1/n$ is for a posterior at sample size $n$.
+\end{enumerate}
+
+\paragraph{Decreasing step sizes.} The course's experiments use $\eta_t=a/t$. Then $\sum_t\eta_t^2<\infty$, so at an exact singularity the tangential martingale converges and the iterate converges almost surely to a \emph{random} point of $\Gam$, whose law depends on the initialization and on the early, large steps. Polyak--Ruppert averaging cannot remove this randomness. Near a singularity, the usual stochastic-approximation requirement $a(\lambda_1-\lambda_2)>\frac12$ for the $1/t$ rate expresses the same competition between gap and step size as $\kappa_B$ does for constant steps.
+
+\paragraph{Limitations and open questions.} (i) Our laws are $\eta\to0$ limits. The finite-$\eta$ corrections are $O(\eta)$, but their constants involve higher moments and are large for heavy-tailed data with Oja's rule or Krasulina (Table~\ref{tab:m3}). (ii) For $m\ge3$ we have the law only to first order in closed form; the exact law solves an elliptic equation on the sphere (for \OR{} and \KR, the invariant law of a driftless diffusion with $a=\lambda^2\PT+\PT\Ct\PT$). Is there a closed form? (iii) For $k\ge2$ we derived the coefficients but not the law. (iv) $\Gam$ is a smooth manifold (a Morse--Bott singularity). Genuinely non-manifold singular sets, such as those of two-layer linear networks, remain to be explored with the same method. (v) Does a cumulant-driven selection of this kind appear in the drift of neural-network training along its manifolds of minima?
+
+% =====================================================================================
+\appendix
+\section{One-step expansions (Lemma~\ref{lem:onestep})}\label{app:onestep}
+% =====================================================================================
+
+Let $\|w\|=1$, $\sigma=x^\top w$, $P=I-ww^\top$, and decompose $x=\sigma w+Px$.
+
+\emph{\QR.} $w+\eta\sigma x=(1+\eta\sigma^2)\,w+\eta\sigma Px$, which points in the same direction as $w+\frac{\eta\sigma}{1+\eta\sigma^2}Px$. If $v\perp w$ is small, $\frac{w+v}{\|w+v\|}=w+v-\frac12\|v\|^2w+O(\|v\|^3)$, so the tangential displacement is $v+O(\|v\|^3)$ with $v=\frac{\eta\sigma}{1+\eta\sigma^2}Px=\eta\sigma Px-\eta^2\sigma^3Px+O(\eta^3)$.
+
+\emph{\KR.} $w+\eta(\sigma x-\sigma^2w)=w+\eta\sigma Px$ exactly, so the tangential displacement of the direction is $\eta\sigma Px+O(\eta^3)$. The norm grows by a factor $1+O(\eta^2)$, which does not affect directions.
+
+\emph{\OR.} With $\|w\|^2=1+\rho$, $u=w/\|w\|$, $\sigma=x^\top u$: $w+\eta(x^\top w)x-\eta(x^\top w)^2w=\|w\|\big[(1-\eta\sigma^2\rho)u+\eta\sigma Px\big]$, so the tangential displacement is $\eta\sigma Px/(1-\eta\sigma^2\rho)+O(\eta^3)$. The norm obeys
+\[
+\rho_{n+1}=\rho_n-2\eta\sigma^2\rho_n(1+\rho_n)+\eta^2(1+\rho_n)\big(\sigma^2\|Px\|^2+\sigma^4\rho_n^2\big),
+\]
+so $\rho$ relaxes at rate $2\eta\,\E\sigma^2$ to $\rho\approx\frac\eta2\E[\sigma^2\|Px\|^2]/\E\sigma^2=O(\eta)$, with fluctuations $O(\eta^{3/2})$. We checked the three expansions by Monte Carlo on single steps: the measured mean and variance of the angular increment agree with $\eta^2b$ and $\eta^2D$ up to $O(\eta)$, and for \OR{} the mean shifts by exactly $\eta^2\rho\,\E[\sigma^3e^\top x]$ when $\rho$ is changed.
+
+% =====================================================================================
+\section{The first-order law (Theorem~\ref{thm:firstorder})}\label{app:firstorder}
+% =====================================================================================
+
+Fix a unit $v\in E$ and $\Ct=\kappa v^{\otimes4}$. On $\Gam=S^{m-1}$ let $t=\langle v,w\rangle$ and $\nu=\grad t=\PT v$. Then
+\[
+|\nu|^2=1-t^2,\qquad \Delta t=-(m-1)t,\qquad \nabla_\nu\nu=\tfrac12\grad|\nu|^2=-t\,\nu,
+\]
+and, for any function $h$ of $t$, $\divg(h(t)\nu)=(1-t^2)h'-(m-1)t\,h$.
+In this case $b_1=-\kappa t^3\nu=-\grad(\kappa t^4/4)$ for \QR, and $A_1=\kappa t^2\,\nu\otimes\nu$. For a tensor $h(t)\,\nu\otimes\nu$, $\divg(h\,\nu\otimes\nu)=\nu\,\divg(h\nu)+h\nabla_\nu\nu$, hence
+\[
+\divg\divg(h\,\nu\otimes\nu)=\divg\big(g\,\nu\big)-\divg\big(t\,h\,\nu\big),\qquad g=\divg(h\nu).
+\]
+With $h=\kappa t^2$: $g=\kappa(2t-(m+1)t^3)$, and a short computation gives
+\[
+\divg\divg A_1=\kappa\big(2-(5m+6)t^2+(m+2)^2t^4\big),\qquad \divg b_1=-\tfrac\kappa4\Delta(t^4)=-\kappa\big(3t^2-(m+2)t^4\big),
+\]
+using $\Delta(t^k)=k(k-1)t^{k-2}(1-t^2)-k(m-1)t^k$. So the right-hand side of \eqref{eq:poisson} is
+\[
+\text{\QR:}\ \ \kappa\Big(-1+\tfrac{5m}2t^2-\tfrac{m(m+2)}2t^4\Big),\qquad\qquad
+\text{\OR, \KR:}\ \ \kappa\Big(-1+\tfrac{5m+6}2t^2-\tfrac{(m+2)^2}2t^4\Big).
+\]
+For $q=\kappa(\beta t^4-t^2)$ we have $\frac12\Delta q=\kappa\big(-1+(m+6\beta)t^2-\beta(2m+4)t^4\big)$, which matches with $\beta=\frac m4$ and $\beta=\frac{m+2}4$ respectively. Uniqueness up to constants holds because the kernel of $\Delta_\Gam$ consists of the constants, and solvability holds because both sides integrate to $0$ against the uniform law. Finally, every symmetric $4$-tensor is a finite combination $\sum_r\kappa_rv_r^{\otimes4}$, and $\sum_r\kappa_r\langle v_r,w\rangle^2=\tr_1\Ct(w,w)$.
+
+% =====================================================================================
+\section{Numerical methods}\label{app:numerics}
+% =====================================================================================
+
+\emph{Simulations.} The updates were implemented exactly as in Section~\ref{sec:setup} (numba-compiled Python; Krasulina renormalized after each step, which does not change its directions). Sources were Gaussian, uniform, Laplace, three-point ($0$ with probability $\frac56$, $\pm\sqrt6$ otherwise; $\kappa=3$), and the Laplace-type scale mixture $v\,g$ with $v^2\sim\mathrm{Exp}(1)$ ($\kappa=3$). Chains were started on or near $\Gam$, run for a burn-in of $5$ units of $\tau$, then sampled at every step. Stationary averages use $40$--$50$ batch means, much longer than the relaxation time ($\approx0.5$ units of $\tau$).
+
+\emph{Limit laws.} For $m=2$ we evaluated \eqref{eq:pOja}--\eqref{eq:pQR} by quadrature. For $m=3$ we solved the stationary equation of \eqref{eq:generator} in weak form, $\E_p[\mathcal L_Vg]=0$, with $p$ and the test functions $g$ ranging over homogeneous polynomials of degree $N$ restricted to the sphere, using Gauss--Legendre quadrature. The moments in Table~\ref{tab:m3} are identical to four digits for $N=8,\dots,18$, agree with the exact formula in $m=2$ to $10^{-3}$, and agree with a direct Euler simulation of the limit SDE.
+
+\emph{Symbolic check of Theorem~\ref{thm:firstorder}.} With $p=1+q$, stationarity at first order is $\E_{\mathrm{unif}}[\mathcal L_1g+g\,\mathcal L_0q]=0$ for every test function $g$. We verified this identity in exact rational arithmetic, for all monomials $g$ of degree $\le6$, for random integer symmetric tensors $\Ct$ in $m=2,3,4$ and both values of $\beta$. Changing $\beta$ by $\frac14$ breaks it.
+
+\emph{Code.} The scripts used for every figure and table (\texttt{sim.py}, \texttt{pred.py}, \texttt{check\_first\_order.py}, \texttt{figs\_data.py}, \texttt{plots.py}) are stored with this paper.
+
+% =====================================================================================
+\begin{thebibliography}{99}\small
+\bibitem{allenzhu2017} Z.~Allen-Zhu, Y.~Li. First efficient convergence for streaming $k$-PCA: a global, gap-free, and near-optimal rate. \emph{FOCS} 2017.
+\bibitem{anderson1963} T.\,W.~Anderson. Asymptotic theory for principal component analysis. \emph{Ann.\ Math.\ Statist.} 34 (1963).
+\bibitem{azizian2024} W.~Azizian, F.~Iutzeler, J.~Malick, P.~Mertikopoulos. What is the long-run distribution of stochastic gradient descent? A large deviations analysis. \emph{ICML} 2024.
+\bibitem{balsubramani2013} A.~Balsubramani, S.~Dasgupta, Y.~Freund. The fast convergence of incremental PCA. \emph{NeurIPS} 2013.
+\bibitem{blanc2020} G.~Blanc, N.~Gupta, G.~Valiant, P.~Valiant. Implicit regularization for deep neural networks driven by an Ornstein--Uhlenbeck like process. \emph{COLT} 2020.
+\bibitem{damian2021} A.~Damian, T.~Ma, J.\,D.~Lee. Label noise SGD provably prefers flat global minimizers. \emph{NeurIPS} 2021.
+\bibitem{drift2025} Contribution of task-irrelevant stimuli to drift of neural representations. arXiv:2510.21588, 2025.
+\bibitem{ethierkurtz} S.\,N.~Ethier, T.\,G.~Kurtz. \emph{Markov Processes: Characterization and Convergence}. Wiley, 1986.
+\bibitem{hyvarinen2001} A.~Hyv\"arinen, J.~Karhunen, E.~Oja. \emph{Independent Component Analysis}. Wiley, 2001.
+\bibitem{jain2016} P.~Jain, C.~Jin, S.\,M.~Kakade, P.~Netrapalli, A.~Sidford. Streaming PCA: matching matrix Bernstein and near-optimal finite sample guarantees for Oja's algorithm. \emph{COLT} 2016.
+\bibitem{katzenberger1991} G.\,S.~Katzenberger. Solutions of a stochastic differential equation forced onto a manifold by a large drift. \emph{Ann.\ Probab.} 19 (1991).
+\bibitem{krasulina1969} T.\,P.~Krasulina. The method of stochastic approximation for the determination of the least eigenvalue of a symmetrical matrix. \emph{USSR Comput.\ Math.\ Math.\ Phys.} 9 (1969).
+\bibitem{kushneryin} H.\,J.~Kushner, G.\,G.~Yin. \emph{Stochastic Approximation and Recursive Algorithms and Applications}. Springer, 2003.
+\bibitem{lau2023llc} E.~Lau, Z.~Furman, G.~Wang, D.~Murfet, S.~Wei. The local learning coefficient: a singularity-aware complexity measure. arXiv:2308.12108.
+\bibitem{li2017diffusion} C.\,J.~Li, M.~Wang, H.~Liu, T.~Zhang. Diffusion approximations for online principal component estimation and global convergence. \emph{NeurIPS} 2017.
+\bibitem{li2022happens} Z.~Li, T.~Wang, S.~Arora. What happens after SGD reaches zero loss? A mathematical framework. \emph{ICLR} 2022.
+\bibitem{oja1982} E.~Oja. Simplified neuron model as a principal component analyzer. \emph{J.\ Math.\ Biol.} 15 (1982).
+\bibitem{shamir2016} O.~Shamir. Convergence of stochastic gradient descent for PCA. \emph{ICML} 2016.
+\bibitem{tripuraneni2018} N.~Tripuraneni, N.~Flammarion, F.~Bach, M.\,I.~Jordan. Averaging stochastic gradient descent on Riemannian manifolds. \emph{COLT} 2018.
+\bibitem{watanabe2009} S.~Watanabe. \emph{Algebraic Geometry and Statistical Learning Theory}. Cambridge University Press, 2009.
+\bibitem{wojtowytsch2023} S.~Wojtowytsch. Stochastic gradient descent with noise of machine learning type. Part I: discrete time analysis; Part II: continuous time analysis. \emph{J.\ Nonlinear Sci.} 2023/2024.
+\bibitem{wu2018} L.~Wu, C.~Ma, W.~E. How SGD selects the global minima in over-parameterized learning: a dynamical stability perspective. \emph{NeurIPS} 2018.
+\bibitem{yan1994} W.-Y.~Yan, U.~Helmke, J.\,B.~Moore. Global analysis of Oja's flow for neural networks. \emph{IEEE Trans.\ Neural Netw.} 5 (1994).
+\bibitem{ziyin2023} L.~Ziyin, H.~Li, M.~Ueda. Law of balance and stationary distribution of stochastic gradient descent. arXiv:2308.06671.
+\end{thebibliography}
+
+\end{document}

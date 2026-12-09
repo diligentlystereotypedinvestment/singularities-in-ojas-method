@@ -1,0 +1,236 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage[english, bidi=basic, provide=*]{babel}
+\babelprovide[import, onchar=ids fonts]{english}
+\babelfont{rm}{Noto Sans}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+
+\title{Singularities of Oja's Method on the Grassmannian:\\
+Algebraic Geometry, Slow-Manifold Diffusion, and Comparative Dynamics}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report synthesizes exact analytical results on the behavior of Oja's method near singularities of the PCA / Rayleigh loss landscape, serving as a tractable algebraic toy model for singularities in neural network optimization. The primary object of study is QR-Oja on the Grassmannian $\mathrm{Gr}(k, d)$,
+\[
+W_{t+1} = \mathrm{qr}\big(W_t + \eta_t x_t x_t^\top W_t\big), \qquad W_t \in \mathrm{St}(k, d),\; \eta_t > 0,
+\]
+where $x_t \in \mathbb{R}^d$ are i.i.d.\ data samples with second-moment matrix $A = \mathbb{E}[x_t x_t^\top] \succeq 0$ and $\mathrm{qr}(\cdot)$ denotes the unique thin QR factorization with positive diagonal on the upper-triangular factor $R_t \in B_k^+$. Section~4 contrasts these Grassmannian results against unprojected ambient Oja and tied linear autoencoder gradient flow on $\mathbb{R}^{d \times k}$ to isolate which singular phenomena are intrinsic to the landscape and which are artifacts of retraction or non-gradient curl.
+\end{abstract}
+
+\section{Geometry of QR-Oja on $\mathrm{Gr}(k, d)$ and Pl\"ucker Linearity}
+
+Let $M_t := I_d + \eta_t x_t x_t^\top$. Because $M_t \succeq I_d \succ 0$ for every $\eta_t \ge 0$, $M_t W_t$ has full column rank $k$, so the update $M_t W_t = W_{t+1} R_t$ is globally well-defined without singularity in the QR map.
+
+\subsection{Exact $O(k)$-Invariance on $\mathrm{Gr}(k, d)$ vs.\ Flag Dynamics Upstairs}
+
+Right-multiplication by $R_t^{-1} \in B_k^+ \subset \mathrm{GL}_k(\mathbb{R})$ preserves the column space $\mathcal{V}_t := \operatorname{col}(W_t) \in \mathrm{Gr}(k, d)$. Consequently, QR-Oja induces the exact projective linear action
+\[
+\mathcal{V}_{t+1} = (I_d + \eta_t x_t x_t^\top)\,\mathcal{V}_t = B_t \cdot \mathcal{V}_0, \qquad B_t := \prod_{m=0}^{t-1} (I_d + \eta_m x_m x_m^\top).
+\]
+\begin{itemize}
+    \item \textbf{Quotient invariance:} On $\mathrm{Gr}(k, d)$, QR-Oja is strictly $O(k)$-invariant and produces the \textbf{exact same subspace trajectory} as polar-retracted Oja or unnormalized matrix multiplication.
+    \item \textbf{Fiber symmetry breaking:} Upstairs on the Stiefel manifold $\mathrm{St}(k, d)$, the upper-triangular group $B_k^+$ preserves nested column prefixes $\operatorname{span}(w_1) \subset \operatorname{span}(w_1, w_2) \subset \dots \subset \mathcal{V}_t$. Thus $W_t$ simultaneously executes coupled QR-Oja on the partial \textbf{flag manifold} $\mathrm{Fl}(1, 2, \dots, k; d)$.
+\end{itemize}
+
+\subsection{Taxonomy of Singularities on $\mathrm{Gr}(k, d)$}
+
+The population Rayleigh loss $L(\mathcal{V}) = \frac{1}{2}\operatorname{Tr}((I_d - P_{\mathcal{V}}) A)$ (where $P_{\mathcal{V}} = W W^\top$) has critical points precisely at $k$-dimensional $A$-invariant subspaces. When $A$ has distinct positive eigenvalues, all critical points are isolated Morse equilibria; singularities arise in three canonical regimes:
+\begin{enumerate}
+    \item \textbf{Positive-eigenvalue degeneracies:} $\lambda_1 = \dots = \lambda_s = \lambda > \lambda_{s+1}$ with $s > k$, creating a non-isolated Morse--Bott minimum manifold $\mathrm{Gr}(k, s) \subset \mathrm{Gr}(k, d)$.
+    \item \textbf{Overparameterized kernel degeneracies:} $k > r := \operatorname{rank}(A)$, creating a flat minimum stratum $\mathrm{Gr}(k - r, \ker A)$.
+    \item \textbf{Corank-$c$ Schubert divisors:} For distinct eigenvalues $\lambda_1 > \dots > \lambda_d > 0$, the non-convergent basin boundary $\mathcal{D}_k = \{\mathcal{V} : \dim(\mathcal{V} \cap E_{\mathrm{top}}^\perp) \ge 1\}$ is a singular algebraic hypersurface stratified by corank $c = \dim(\mathcal{V} \cap E_{\mathrm{top}}^\perp)$ (codimension $c^2$ in $\mathrm{Gr}(k, d)$).
+\end{enumerate}
+
+\begin{theorem}[Exact Pl\"ucker Linearity at Arbitrary Finite Step Size]
+Under the Pl\"ucker embedding $\iota : \mathrm{Gr}(k, d) \hookrightarrow \mathbb{P}(\bigwedge^k \mathbb{R}^d)$, $\mathcal{V} \mapsto [\omega] = [w_1 \wedge \dots \wedge w_k]$, a single QR-Oja step acts \textbf{exactly linearly in $\eta_t$} for every $k \ge 1$ and every $\eta_t \in \mathbb{R}$:
+\[
+\bigwedge\nolimits^k (I_d + \eta_t x_t x_t^\top) = I_{\binom{d}{k}} + \eta_t\, \mathrm{ad}_k(x_t x_t^\top),
+\]
+where $\mathrm{ad}_k(M)(w_1 \wedge \dots \wedge w_k) := \sum_{j=1}^k w_1 \wedge \dots \wedge (M w_j) \wedge \dots \wedge w_k$.
+\end{theorem}
+
+\begin{proof}
+Choose an orthonormal basis $\{e_1, \dots, e_d\}$ with $e_1 = x_t / \|x_t\|$. Then $M_t e_1 = (1 + \eta_t \|x_t\|^2) e_1$ and $M_t e_j = e_j$ for $j \ge 2$. On any basis $k$-blade $e_{i_1} \wedge \dots \wedge e_{i_k}$, every term of degree $\ge 2$ in $\eta_t$ contains $x_t \wedge x_t = 0$; hence $M_t^{\wedge k}$ scales the blade by $1 + \eta_t \|x_t\|^2$ if $1 \in \{i_1, \dots, i_k\}$ and fixes it otherwise, matching $I + \eta_t\, \mathrm{ad}_k(x_t x_t^\top)$ identically.
+\end{proof}
+
+\noindent\textbf{Exact expectation consequence:} Because $x_t$ are independent, the unnormalized Pl\"ucker operator satisfies $\mathbb{E}[\bigwedge^k B_t] = \prod_{m=0}^{t-1}(I + \eta_m\,\mathrm{ad}_k(A))$ with \textbf{zero $O(\eta^2)$ bias}. Note that for $k \ge 2$ and constant $\eta$, its eigenvalues $(1 + \eta \sum_{i \in S} \lambda_i)^t$ differ at $O(\eta^2)$ from deterministic subspace iteration $\bigwedge^k(I + \eta A)^t$, whose eigenvalues are $\prod_{i \in S}(1 + \eta \lambda_i)^t$.
+
+\section{Spectral Degeneracies on $\mathrm{Gr}(k, s)$: Slow-Manifold Diffusion \& Phase Transitions}
+
+Assume $E_1$ is the top eigenspace of $A$ with multiplicity $s > k$:
+\[
+\lambda_1 = \dots = \lambda_s = \lambda > \lambda_{s+1} \ge \dots \ge \lambda_d \ge 0.
+\]
+Decompose $x = (x_\parallel, x_\perp) \in E_1 \oplus E_1^\perp$ with $\mathbb{E}[x_\parallel x_\parallel^\top] = \lambda I_s$, $\mathbb{E}[x_\parallel x_\perp^\top] = 0$, and finite fourth moments. For $\mathcal{V} = \operatorname{col}(W) \in \mathrm{Gr}(k, s)$, write $P = W W^\top$, $P^\perp = I_s - P$, $y = W^\top x_\parallel \in \mathbb{R}^k$, and $v = P^\perp x_\parallel \in E_1$.
+
+On $\mathrm{Gr}(k, s)$, deterministic Oja vanishes identically. Moreover, standard SGD implicit-bias theory (which predicts tangential drift proportional to $-\nabla_{\mathcal{M}} \operatorname{Tr}(\Sigma_{\mathrm{noise}} H_\perp)$) predicts \textbf{zero drift} because the normal Hessian $\lambda I - A_\perp$ is constant across $\mathrm{Gr}(k, s)$. Instead, QR-Oja is governed by fourth-moment Riemannian geometry.
+
+\begin{theorem}[Exact Horizontal Step, Isochron Flatness, and Slow-Manifold Generator]
+\leavevmode
+\begin{enumerate}
+    \item \textbf{Exact finite-$\eta$ geodesic step:} Inside $E_1$, applying Sherman--Morrison to $(I_s + \eta x_\parallel x_\parallel^\top) W (I_k + \eta y y^\top)^{-1} = W + Z$ yields the exact affine-chart step $Z$ ($W^\top Z = 0$) and exact Riemannian logarithm on $\mathrm{Gr}(k, s)$:
+    \[
+    Z = \frac{\eta}{1 + \eta \|y\|^2}\, v y^\top, \qquad
+    \log_{\mathcal{V}}(\mathcal{V}') = \arctan\!\left(\frac{\eta \|v\| \|y\|}{1 + \eta \|y\|^2}\right) \frac{v y^\top}{\|v\| \|y\|}
+    = \eta\, v y^\top - \eta^2 \|y\|^2 v y^\top + O(\eta^3).
+    \]
+    \item \textbf{Isochron flatness (normal decoupling for all $k \ge 1$):} Near $\mathrm{Gr}(k, s)$, the deterministic Oja flow maps $\mathcal{V} = \operatorname{col}\binom{W_\parallel}{W_\perp}$ asymptotically to $\Phi(\mathcal{V}) = \operatorname{col}(W_\parallel) \in \mathrm{Gr}(k, s)$, independent of $W_\perp$. Under stochastic fluctuations $W_\perp = O(\sqrt{\eta})$, the isochron projection updates with $y$ shifted by $\delta y = W_\perp^\top x_\perp = O(\sqrt{\eta})$; because $\mathbb{E}[x_\parallel x_\perp^\top] = 0$, cross-terms contribute zero $O(\eta^{3/2})$ mean and at most $O(\eta^{5/2})$ drift. Fast normal fluctuations induce \textbf{zero} $O(\eta^2)$ tangential drift on $\mathrm{Gr}(k, s)$.
+    \item \textbf{Slow-manifold diffusion generator:} On the intrinsic diffusion clock $\tau_t := \sum_{m=0}^{t-1} \eta_m^2$ (as $\max_m \eta_m \to 0$), $\Phi(\mathcal{V}_t)$ converges weakly to the Riemannian diffusion on $\mathrm{Gr}(k, s)$ with generator
+    \[
+    \mathcal{L}_{\mathrm{QR}} f(\mathcal{V}) = -\big\langle \operatorname{grad}_{\mathrm{Gr}} \Phi_4(\mathcal{V}),\, \operatorname{grad}_{\mathrm{Gr}} f(\mathcal{V}) \big\rangle + \frac{1}{2}\mathbb{E}\Big[\operatorname{Hess}_{\mathrm{Gr}} f(\mathcal{V})[v y^\top,\, v y^\top]\Big],
+    \]
+    where the drift potential is exactly the fourth-moment functional
+    \[
+    \Phi_4(\mathcal{V}) := \frac{1}{4}\mathbb{E}\big[(x_\parallel^\top P_{\mathcal{V}} x_\parallel)^2\big] = \frac{1}{4}\mathbb{E}\big[\|W^\top x_\parallel\|^4\big].
+    \]
+    \item \textbf{Moment-map geometry \& trace-potential duality for i.i.d.\ kurtotic data:} Suppose $x_\parallel$ has i.i.d.\ mean-zero coordinates with variance $\lambda$ and excess kurtosis $\kappa = \mathbb{E}[x_i^4]/\lambda^2 - 3 \in (-2, \infty)$. Then both $\Phi_4$ and the diffusion tensor $\Sigma_{\mathrm{Gr}}(\mathcal{V})[\Xi_1, \Xi_2] := \mathbb{E}[\langle \Xi_1, v y^\top\rangle \langle \Xi_2, v y^\top\rangle]$ factor through the \textbf{torus moment map} $p(\mathcal{V}) = (P_{11}, \dots, P_{ss})$ into the $(k, s)$-hypersimplex $\Delta(k, s)$:
+    \[
+    \Phi_4(\mathcal{V}) = \frac{\lambda^2}{4}\!\left(k(k+2) + \kappa \sum_{i=1}^s P_{ii}^2\right),
+    \]
+    \[
+    \Sigma_{\mathrm{Gr}}(\mathcal{V})[\Xi_1, \Xi_2] = \lambda^2 \langle \Xi_1, \Xi_2 \rangle + \frac{\kappa \lambda^2}{4} \sum_{i=1}^s \langle \operatorname{grad}_{\mathrm{Gr}} P_{ii},\, \Xi_1 \rangle \langle \operatorname{grad}_{\mathrm{Gr}} P_{ii},\, \Xi_2 \rangle.
+    \]
+    Using $\|\operatorname{grad}_{\mathrm{Gr}} P_{ii}\|^2 = 4 P_{ii}(1 - P_{ii})$, the scalar diffusivity trace is $\operatorname{Tr}(\Sigma_{\mathrm{Gr}}(\mathcal{V})) = \lambda^2\big(k(s-k) + \kappa(k - \sum_{i=1}^s P_{ii}^2)\big)$, yielding the exact \textbf{trace--potential duality} across all $(k, s)$:
+    \[
+    -\operatorname{grad}_{\mathrm{Gr}} \Phi_4(\mathcal{V}) = \frac{1}{4}\operatorname{grad}_{\mathrm{Gr}}\operatorname{Tr}\big(\Sigma_{\mathrm{Gr}}(\mathcal{V})\big).
+    \]
+\end{enumerate}
+\end{theorem}
+
+\noindent\textbf{Qualitative consequences of (4):} For Gaussian data ($\kappa = 0$), $\mathcal{L}_{\mathrm{QR}} = \frac{\lambda^2}{2}\Delta_{\mathrm{Gr}}$ is pure Grassmannian Brownian motion. For $\kappa \neq 0$, the excess diffusivity vanishes identically at all $\binom{s}{k}$ coordinate $k$-planes (vertices of $\Delta(k, s)$, where $\operatorname{grad}_{\mathrm{Gr}} P_{ii} = 0$) and peaks in trace at $\kappa \lambda^2 k(1 - k/s)$ at the equi-diagonal barycenter ($P_{ii} = k/s$). Crucially, the drift $-\operatorname{grad}_{\mathrm{Gr}}\Phi_4$ and the diffusivity gradient point in \textbf{opposing directions} with respect to stationary concentration: for heavy-tailed data ($\kappa > 0$), the drift pushes toward the barycenter while noise slows down near the coordinate $k$-planes (and conversely for sub-Gaussian $\kappa < 0$).
+
+\begin{theorem}[Step-Size Phase Transition vs.\ Overparameterized Kernel Freezing]
+\leavevmode
+\begin{itemize}
+    \item \textbf{Positive-eigenvalue degeneracy ($\lambda > 0$, $s > k$):} Normal contraction to $\mathrm{Gr}(k, s)$ proceeds on the linear clock $\sum \eta_t$, whereas tangential diffusion runs on the quadratic clock $\tau_t = \sum_{m=0}^{t-1} \eta_m^2$.
+    \begin{itemize}
+        \item If $\sum \eta_t = \infty$ and $\sum \eta_t^2 < \infty$ (e.g., $\eta_t \sim c/t$), $\mathcal{V}_t$ converges to $\mathrm{Gr}(k, s)$ and \textbf{freezes} at finite diffusion time $\tau_\infty$ at a random subspace retaining initialization memory.
+        \item If $\sum \eta_t^2 = \infty$ with $\eta_t \to 0$ (e.g., $\eta_t \sim c/\sqrt{t}$), $\operatorname{dist}(\mathcal{V}_t, \mathrm{Gr}(k, s)) \to 0$ but $\mathcal{V}_t$ \textbf{never converges pointwise}, instead ergodically sampling the stationary measure of $\mathcal{L}_{\mathrm{QR}}$.
+    \end{itemize}
+    \item \textbf{Zero-eigenvalue degeneracy ($k > r = \operatorname{rank} A$):} Because $x_t \perp \ker A$ almost surely, every update $I_d + \eta_t x_t x_t^\top$ fixes $\ker A$ pointwise. Therefore $\mathcal{V}_t \cap \ker A = \mathcal{V}_0 \cap \ker A$ is \textbf{exactly conserved} for all $t$, and for generic $\mathcal{V}_0$, $\mathcal{V}_t \to (\ker A)^\perp \oplus (\mathcal{V}_0 \cap \ker A)$ with \textbf{zero} tangential diffusion on $\mathrm{Gr}(k - r, \ker A)$.
+\end{itemize}
+\end{theorem}
+
+\begin{theorem}[Exact Finite-$\eta$ Hypersimplex Walk for Orthogonal-Frame Data]
+Let $x_t = \sqrt{s}\, e_{J_t}$ with $J_t \sim \mathrm{Unif}\{1, \dots, s\}$ ($A = I_s$, zero eigengap). The updates $I_s + \eta_t x_t x_t^\top$ are diagonal and commute for every $s > k \ge 1$ and every schedule $\{\eta_t\}$, yielding the exact Pl\"ucker solution:
+\[
+\omega_S(t) = \frac{\big(\prod_{i \in S} \alpha_i(t)\big)\,\omega_S(0)}{\sqrt{\sum_{|T|=k} \big(\prod_{i \in T} \alpha_i(t)\big)^2 \omega_T(0)^2}}, \qquad \ln \alpha_i(t) = \sum_{m=0}^{t-1} \mathbf{1}\{J_m = i\} \ln(1 + s\eta_m).
+\]
+\begin{itemize}
+    \item \textbf{$\sum \eta_t^2 < \infty$:} Pairwise log-ratios $\ln \alpha_i(t) - \ln \alpha_j(t)$ are $L^2$-bounded martingales, so $\mathcal{V}_t$ converges a.s.\ to a \textbf{random interior point} of $\mathrm{Gr}(k, s)$.
+    \item \textbf{$\sum \eta_t^2 = \infty$ (including constant $\eta$):} Pairwise log-ratios are recurrent with diverging variance. Every coordinate $k$-plane has \textbf{exact zero Lyapunov exponent} ($\lambda_{\mathrm{Lyap}}^{\mathrm{QR}} = 0$). Thus $\mathcal{V}_t$ never converges a.s., instead spending nearly all time near the $\binom{s}{k}$ coordinate $k$-planes and executing perpetual heavy-tailed metastable transitions along the \textbf{edges of the hypersimplex} $\Delta(k, s)$ whenever the $k$-th and $(k+1)$-th order statistics of $\{\ln \alpha_i(t)\}$ cross.
+\end{itemize}
+\end{theorem}
+
+\section{Corank-$c$ Schubert Singularities and the Tropical Pl\"ucker Law}
+
+Assume distinct eigenvalues $\lambda_1 > \dots > \lambda_d > 0$ and consider an analytic $\varepsilon$-perturbation $\mathcal{V}(\varepsilon) = \operatorname{col}(\bar{W}_I + \varepsilon E_1 + \varepsilon^2 E_2 + \dots)$ of a corank-$c$ saddle spanning coordinate subset $I$ ($|I|=k$), which misses $c$ top indices $M = \{i_1 < \dots < i_c\} \subset \{1, \dots, k\}$ and holds $c$ spurious indices $J = \{j_1 < \dots < j_c\} \subset \{k+1, \dots, d\}$. Let $\nu_S := \operatorname{ord}_\varepsilon(\omega_S(\varepsilon)) \in \mathbb{Z}_{\ge 0}$ be the $\varepsilon$-valuation of each Pl\"ucker coordinate.
+
+\begin{theorem}[Tropical Pl\"ucker Newton-Polygon Escape Law]
+Under deterministic subspace Oja flow $\omega_S(t) \propto e^{\Lambda_S t}\omega_S(0)$ (with $\Lambda_S = \sum_{i \in S}\lambda_i$, or $\tilde{\Lambda}_S(\eta) = \sum_{i \in S}\ln(1 + \eta\lambda_i)$ for discrete deterministic subspace iteration), apply the tropical logarithmic time rescaling $t = \tau \ln(1/\varepsilon)$ as $\varepsilon \to 0^+$:
+\begin{enumerate}
+    \item \textbf{Newton-polygon characterization:} The dominant Pl\"ucker coordinate $S^*(\tau) = \arg\max_{|S|=k}(\tau \Lambda_S - \nu_S)$ jumps sequentially along the \textbf{extreme vertices of the upper Newton polygon} of $\{(\nu_S, \Lambda_S) : \omega_S(\varepsilon) \not\equiv 0\}$ at exact rescaled times equal to the inverse edge slopes $\tau = \Delta \nu / \Delta \Lambda$.
+    \item \textbf{Universal anti-monotone pairing (generic perturbation):} When all relevant minors of $E_1$ are non-vanishing ($\nu_S = |S \setminus I|$), maximizing $\Lambda_S$ at fixed swap count $r = |S \setminus I| \in \{0, \dots, c\}$ yields the sequence $S^{(r)}$ that adds the $r$ largest missing eigenvalues $\{i_1, \dots, i_r\}$ and drops the $r$ smallest held eigenvalues $\{j_c, \dots, j_{c+1-r}\}$. Because the marginal gains
+    \[
+    \Delta_r := \lambda_{i_r} - \lambda_{j_{c+1-r}}
+    \]
+    are \textbf{strictly decreasing} ($\Delta_1 > \Delta_2 > \dots > \Delta_c > 0$), the points $(r, \Lambda_{S^{(r)}})$ are strictly concave. Consequently, the flow passes through \textbf{every} intermediate saddle $S^{(0)}, S^{(1)}, \dots, S^{(c)} = \{1, \dots, k\}$, performing the $r$-th anti-monotone swap $(i_r \leftrightarrow j_{c+1-r})$ at exact time
+    \[
+    t_r = \frac{\ln(1/\varepsilon)}{\lambda_{i_r} - \lambda_{j_{c+1-r}}} + O(1), \qquad \Delta L_r = -\frac{1}{2}(\lambda_{i_r} - \lambda_{j_{c+1-r}}).
+    \]
+    Simultaneous higher-rank Schubert jumps (edge skipping) occur if and only if either $A$ has degenerate eigenvalues causing $\Delta_r = \Delta_{r+1}$, or the perturbation $E_1$ is rank-deficient/nongeneric so that $\nu_{S^{(r)}} > r$.
+\end{enumerate}
+\end{theorem}
+
+\section{Comparative Benchmarks: QR-Oja vs.\ Unprojected Oja and Autoencoder Gradient Flow}
+
+Comparing QR-Oja on $\mathrm{Gr}(k, d)$ against ambient Euclidean flows on $\mathbb{R}^{d \times k}$ reveals two structural phase dichotomies driven by retraction and non-gradient curl.
+
+\subsection{The It\^o--Stratonovich Dichotomy on $S^{s-1}$ ($k=1$)}
+
+On a degenerate eigensphere $S^{s-1}$, \textbf{projected/QR Oja} ($w_{t+1} = \Pi_{S^{d-1}}(w_t + \eta (x_t^\top w_t) x_t)$) and \textbf{unprojected (biological) Oja} ($w_{t+1} = w_t + \eta ((x_t^\top w_t) x_t - (x_t^\top w_t)^2 w_t)$) share the identical deterministic ODE and first-order noise covariance $\Sigma_a(w)$, yet have distinct $O(\eta^2)$ slow-manifold dynamics because radial overshoot $\mathbb{E}[r_t^2 - 1 \mid \hat{w}] = \frac{\eta}{2\lambda}\operatorname{Tr}(\Sigma_a(\hat{w})) + O(\eta^2)$ cancels the tangential drift in the unprojected rule. Table~\ref{tab:ito-strat} summarizes this dichotomy.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of Projected/QR-Oja and Unprojected Oja on a degenerate eigensphere $S^{s-1}$ ($k=1$).}
+\label{tab:ito-strat}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.26\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Regime} & \textbf{Projected / QR-Oja ($k=1$)} & \textbf{Unprojected (Biological) Oja ($k=1$)} \\
+\midrule
+Slow-manifold generator on $S^{s-1}$ & $-\langle \operatorname{grad}\Phi_4, \operatorname{grad} f\rangle + \frac{1}{2}\operatorname{Tr}(\Sigma_a \operatorname{Hess} f)$ & $\frac{1}{2}\operatorname{Tr}(\Sigma_a \operatorname{Hess} f)$ (pure It\^o) \\
+\addlinespace
+Exact $s=2$ SDE ($\theta \in S^1$, i.i.d.\ kurtosis $\kappa$) & Stratonovich: $d\theta = \sigma(\theta) \circ dB_\tau$ & It\^o: $d\theta = \sigma(\theta)\, dB_\tau$ \\
+\addlinespace
+Exact $s=2$ stationary law & $\pi_{\mathrm{proj}}(\theta) \propto \big(1 + \frac{\kappa}{2}\sin^2 2\theta\big)^{-1/2}$ & $\pi_{\mathrm{unproj}}(\theta) \propto \big(1 + \frac{\kappa}{2}\sin^2 2\theta\big)^{-1}$ \\
+\addlinespace
+1-hot data ($x = \sqrt{s}\, e_J$, finite $\eta \in (0, 1/s)$) & $\lambda_{\mathrm{Lyap}} = 0$ (metastable vertex jumping) & $\lambda_{\mathrm{Lyap}} = \frac{1}{s}\ln(1 - s^2\eta^2) < 0$ (exponential a.s.\ vertex locking) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Anti-drift inversion ($s=2$):} For QR/projected Oja, even though $-\Phi_4'(\theta) = \frac{1}{4}(\sigma^2)'(\theta)$ pushes toward the diagonals when $\kappa > 0$ (and axes when $\kappa < 0$), the diffusivity gradient overpowers the drift by a factor of $2$ in the Fokker--Planck equation. Both algorithms concentrate on the \textbf{axes} for heavy-tailed data ($\kappa > 0$) and on the \textbf{diagonals} for sub-Gaussian data ($\kappa < 0$), with unprojected Oja twice as sharply localized in log-density---and undergoing full noise-induced symmetry breaking into sparse axes on 1-hot data where QR-Oja remains critical.
+
+\subsection{Ambient Kernel Singularities \& Curl-Induced Removal of Non-Morse Minima}
+
+In ambient $\mathbb{R}^{d \times k}$ with rank-deficient $A = \mathrm{diag}(A_+, 0)$ ($A_+ \succ 0$, rank $r = d - m_0$), write $W = \binom{W_+}{W_0}$.
+\begin{itemize}
+    \item \textbf{Exact equilibrium variety $\mathcal{E}(A) = \{W : (I_d - W W^\top) A W = 0\}$:} Consists of matrices where $W_+$ is a partial isometry of rank $p \in \{0, \dots, \min(k, r)\}$ with $A_+$-invariant column space and $W_0 W_+^\top = 0$. The exact ambient flow decouples as $W_+(t) = e^{A_+ t} W_+(0) R(t)$, $W_0(t) = W_0(0) R(t)$ with $R(t) R(t)^\top = (I_k + W_+(0)^\top(e^{2A_+ t} - I_r)W_+(0))^{-1}$, yielding the conservation law $\lim_{t\to\infty} W_0(t) W_0(t)^\top = W_0(0)\,\Pi_{\ker W_+(0)}\,W_0(0)^\top$.
+    \item \textbf{Comparison with tied linear autoencoder gradient flow:} For $L_{\mathrm{AE}}(W) = \frac{1}{2}\mathbb{E}[\|x - W W^\top x\|^2]$,
+    \[
+    -\nabla_W L_{\mathrm{AE}}(W) = \underbrace{(I_d - W W^\top) A W}_{\text{Oja's flow}} + \underbrace{A (I_d - W W^\top) W}_{\text{symmetric adjoint term}}.
+    \]
+    Near the kernel stratum $\mathcal{Z}_0 = \{W_+ = 0\}$, $-\nabla L_{\mathrm{AE}}$ linearizes as $\delta \dot{W}_+ = A_+ \delta W_+ (2 I_k - W_0^\top W_0)$, creating a \textbf{spurious attracting basin of local minima} whenever $\sigma_{\min}(W_0) > \sqrt{2}$, bounded by a non-Morse quartic rim at $\sigma_{\min}(W_0) = \sqrt{2}$. For $k=1$, resolving the local zeta integral $\int_0^1 du \int_{\|w_+\|\le 1} e^{-n(u\|w_+\|^2 + \|w_+\|^4)}\, dw_+$ on the basin side $u = \|w_0\|^2 - 2 \ge 0$ yields the exact Singular Learning Theory Local Learning Coefficient $(\lambda_{\mathrm{LLC}}, m)$:
+    \[
+    \big(\lambda_{\mathrm{LLC}},\, m\big) = \begin{cases}
+    (1/2,\, 1) & r = 1, \\
+    (1,\, 2) & r = 2 \;(\text{multiplicity jump}), \\
+    ((r+2)/4,\, 1) & r \ge 3.
+    \end{cases}
+    \]
+    For all $r \ge 3$, $\frac{r+2}{4} < \frac{r}{2}$, so the Bayesian posterior concentrates on this singular rim while gradient flow is trapped behind it. Oja's non-conservative curl drops the adjoint term, reducing the linearization to $\delta \dot{W}_+ = A_+ \delta W_+$ and eliminating the entire spurious basin---while QR-Oja on $\mathrm{Gr}(k, d)$ removes the ambient kernel variety altogether by enforcing $W^\top W = I_k$.
+\end{itemize}
+
+\section{Verification Protocol and Open Research Agenda}
+
+Table~\ref{tab:agenda} organizes the immediate numerical checks and highest-value open theoretical questions tailored specifically to QR-Oja on $\mathrm{Gr}(k, d)$.
+
+\begin{table}[htbp]
+\centering
+\caption{Open research problems and numerical verification tracks for QR-Oja on $\mathrm{Gr}(k, d)$.}
+\label{tab:agenda}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{0.28\textwidth}}
+\toprule
+\textbf{Track} & \textbf{Concrete Target / Research Question} & \textbf{Key Mathematical Lever} \\
+\midrule
+\textbf{Open Problem 1} \emph{(Reversibility \& Vorticity on $\mathrm{Gr}(k, s)$)} & For $\dim \mathrm{Gr}(k, s) = k(s-k) \ge 2$ and i.i.d.\ kurtotic data ($\kappa \neq 0$), does $\mathcal{L}_{\mathrm{QR}}$ satisfy detailed balance, or does $\operatorname{div}_{\mathrm{Gr}}(\Sigma_{\mathrm{Gr}})$ fail to match $\Sigma_{\mathrm{Gr}}\operatorname{grad}\ln\pi - \operatorname{grad}\Phi_4$, creating persistent non-equilibrium probability currents on a flat minimum manifold? Does anti-drift inversion persist for all $(k, s)$? & Compute Riemannian tensor divergence $\operatorname{div}_{\mathrm{Gr}}(\Sigma_{\mathrm{Gr}})$ from Theorem~2(4) and test integrability of $\Sigma_{\mathrm{Gr}}^{-1}(\frac{1}{2}\operatorname{div}_{\mathrm{Gr}}(\Sigma_{\mathrm{Gr}}) + \operatorname{grad}_{\mathrm{Gr}}\Phi_4)$. \\
+\addlinespace
+\textbf{Open Problem 2} \emph{(Stochastic Corank-$c$ Schubert Escape)} & Determine the exact stochastic escape-time scaling $T_{\mathrm{esc}}(\eta, c)$ from a corank-$c$ saddle (codimension $c^2$) under QR-Oja, and test whether noise alters the deterministic anti-monotone swap order $(i_r \leftrightarrow j_{c+1-r})$. & Exact finite-$\eta$ Pl\"ucker linearity $\bigwedge^k(I + \eta x x^\top) = I + \eta\,\mathrm{ad}_k(x x^\top)$ (Theorem~1). \\
+\addlinespace
+\textbf{Open Problem 3} \emph{(Near-Degenerate Gap Threshold)} & When $\lambda_1 - \lambda_2 = \delta \sim \eta$, balance $O(\eta\delta)$ Rayleigh attraction against $O(\eta^2\kappa)$ fourth-moment localization to find the exact critical threshold $\delta_c(\eta, \kappa)$ where kurtosis traps QR-Oja away from the true principal subspace. & Combine deterministic Rayleigh drift with $\mathcal{L}_{\mathrm{QR}}$ on $S^1$ and $\mathrm{Gr}(k, s)$. \\
+\addlinespace
+\textbf{Open Problem 4} \emph{(Flag-Fiber Metastability)} & Characterize the nested flag dynamics on $\mathrm{Fl}(1, \dots, k; s)$ induced by QR when the subspace $\mathcal{V}_t$ wanders or freezes on $\mathrm{Gr}(k, s)$. & Coupled 1-hot prefix walks on $\Delta(1, s) \leftarrow \Delta(2, s) \leftarrow \dots \leftarrow \Delta(k, s)$ (Theorem~4). \\
+\addlinespace
+\textbf{Verification Suite} \emph{(EXP-QR-1 to 4)} & (1) Measure $\sum P_{ii}^2$ histograms on $\mathrm{Gr}(1, 3)$ and $\mathrm{Gr}(2, 4)$ for Laplace ($\kappa=3$) and Uniform ($\kappa=-1.2$) at $\eta=0.01$. (2) Verify $\Delta(2, 4)$ edge-jumping vs.\ interior freezing on 1-hot data for $\eta_t \in \{0.05, 0.1/\sqrt{t}, 0.1/t\}$. (3) Sweep $\delta/\eta$ on $\pi/4$-rotated Laplace data in $s=2$ to observe kurtosis-induced misalignment. (4) Verify the $c=2$ anti-monotone staircase on $d=6, k=3$ ($\varepsilon = 10^{-6}$). & Direct simulation of $W_{t+1} = \mathrm{qr}(W_t + \eta_t x_t x_t^\top W_t)$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
