@@ -1,0 +1,187 @@
+\documentclass[reqno]{amsart}
+\input{~/templates/preamble}
+% \usepackage{tikz-cd}
+% \usepackage{quiver}
+\usepackage[style=alphabetic,backend=biber]{biblatex}
+\addbibresource{~/BIB.bib}
+
+\title{Oja's Method for Streaming PCA}
+\author{Vincent Tran}
+
+\begin{document}
+
+\begin{abstract}
+
+\end{abstract}
+
+\maketitle
+
+\tableofcontents
+
+\section{Introduction}
+
+\section{Background Results}
+
+\begin{prop}\label{prop:grass}
+	the grassmanian can be described by projections and by orthonormal matrices
+\end{prop}
+
+\begin{prop}[Table 2.2 of \cite{edelman}]\label{prop:tangent}
+	$T_A \Gr(n,k) = \{H \in M_{n\times k}| A^T H = 0\}   $
+\end{prop}
+
+\begin{rem}\label{rem:tanbasis}
+	Note that this tangent space has a basis of matrices with 1 in the $(j,i) $ position for each $i \le k < j $ by letting the first $k $-rows be the basis for $W $ and the other $n-k $ rows by for the orthogonal complement.
+\end{rem}
+% \begin{proof}
+	% The outline of the proof I will do is to first compute the tanget space of $O(n,k) $ (which is easier since we have coordinates and can use the preimage theorem
+	% 		So we need to figure out the tangent space of $O(n,k) $.
+	% We will do this using the preimage theorem and pullback the tangent space of $\R^{k^2}$ along $d(A\mapsto A^TA )$.
+	%
+	% Let $f(A) = A^TA $.
+	% We compute the derivative of $f$:
+	% \[
+	% 	\lim_{t\to 0} \frac{(A+t\Delta)^T(A+t\Delta) - A^TA}{t} = \Delta^TA + A^T \Delta
+	% .\] 
+	% Since $O(n,k) = f^{-1}(0)$, $TO(n,k) = \ker df $.
+	% Thus $\Delta \in TO(n,k) \iff \Delta^TA+ A^T \Delta=0 \iff A^T \Delta$ is antisymmetric.
+% \end{proof}
+
+\begin{thm}
+	Oja's method is, as $\eta _t\to 0 $, stochastic Riemannian gradient ascent on $L: \Gr(n,k)\to \R$ defined by $Q\mapsto \tr(Q \Sigma) $.
+\end{thm}
+\begin{proof}
+	We compute the gradient of this loss function.
+	First we write $Q $ as $W W^T$ (which we can do by \autoref{prop:grass}) and then use cyclicity of the trace to see that $\tr(Q \Sigma) = \tr(W^T \Sigma W) $.
+	Next we compute the gradient of $\tr(A^T \Sigma A) $ for $A\in M_{n\times n} $.
+	The benefit of doing this is that we know coordinates for $M_{n\times n} $.
+	And by restricting to $O(n,k) $ and quotienting by the right action of $O(k,k) $, we get exactly the loss function we started with.
+
+	% So take $A\in M_{n\times n} $ with entries $A_{ij} $ and $\Delta \in T_A M_{n\times n} $.
+	% By writing out $\tr A^T \Sigma A $, we get $\sum_i \sum_j s_{ij}a_{ji}^2 $.
+	% Thus the gradient is
+	% \[
+	% 	\nabla L = \left(\frac{\partial L}{\partial a_{ij}} \right)_{ij} = (
+	% .\] 
+	We can find $\nabla L $ with
+	\[
+		\lim_{t\to 0} \frac{L(A + t \Delta) - L(A)}{t} = \lim_{t\to 0} \frac{\tr((A+t\Delta)^T\Sigma (A+t\Delta) - A^T \Sigma A)}{t}
+	.\] 
+	By linearity, cyclicity, and transpose invariance of trace, we get $\tr A^T (\Sigma + \Sigma^T)\Delta$.
+	Covariances are symmetric, so this equals $2\tr A^T\Sigma \Delta $.
+	To write this out in a basis of $T M_{n\times n} \cong M_{n\times n} $, we plug in $\Delta = \delta_{ij}$, the matrix with a 1 in the $(i,j )$-th spot and zeros elsewhere.
+	Doing this calculation gives $2 \sum s_{ij}a_{ji} $ in the $(i,j) $-th position of $\nabla L $.
+	Hence $\nabla L_A = 2 \Sigma A $.
+
+	Thus in $M_{n\times n} $, doing gradient ascent moves us in the direction of $2 \Sigma A $.
+	But we need to stay on the Grassmannian, so we need to project to its tangent space.
+	By \autoref{prop:tangent}, this is the space of $H $ such that $A^T H = 0 $, i.e. the orthogonal complement to $W $.
+	Thus the gradient on $\Gr(n,k) $ is $2(1-W W^T) \Sigma A $
+	% But it turns out that some directions in this tangent space will never be moved in.
+	% Let $\Omega = A^T\Delta$.
+	% Similar to the above calculations, we can compute $dQ_{\Delta} = d(A A^T)_{\Delta_{2}} = \Delta_{2}A^T + A \Delta_{2}^T $.
+	% And by letting $\Delta_{2}= A\Omega $, we see that
+	% \[
+	% 	dQ_{\Delta} = A \Omega A^T + A \Omega^T A^T = A(\Omega + \Omega^T)A^T=0	
+	% \]
+	% because $\Omega $ is antisymmetric.
+	% So $\Omega $ never contributes to the loss, and thus we never move in that direction.
+	% But $\Omega $ is precisely the $A $ component of $\Delta $: $\Delta =  A (A^T\Delta) + (\id - A A^T)\Delta$.
+	% Restated, moving in the direction of the span of $W $ is a flat direction in the loss landscape.
+
+	Hence a step of the gradient ascent is to take $W_t\to W_t+2 \eta _t (1-W_t W_t^T) \Sigma W_t$.
+	This moves off the manifold, so we need to retract back onto it: $W_t\to qr(W_t + \eta _t (1 - W_t W_t^T) \Sigma W_t)$ (we absorbed the $2 $ into $\eta_t $).
+	Then we want to do retracted \textit{stochastic} gradient ascent, so we replace $\Sigma $ with $x_tx_t^T $ and get
+	\[
+		W_{t+1} = qr(W_t + \eta _t (1 - W_t W_t^T) x_tx_t^T W_t)
+	.\] 
+
+	Finally, to see that this is exactly $qr(W_t + \eta_t x_tx_t^T W_t $, let $M = W_t^T x_tx_t^T W_t $.
+	Then
+	\[
+		qr(W_t + \eta _t x_tx_t^T W_t - \eta_t W_t M) = qr\left((\eta _t x_tx_t^T W_t(I-\eta_t M)^{-1} + W_t)(I- \eta_t  M)\right)
+	.\] 
+	Claude found that $I - \eta _t M $ is invertible for small enough $\eta _t $, with inverse (which is also easy to verify)
+	\[
+		I - \frac{\eta _t W^Tx x^T W}{1-\eta_t | W^T x| ^2}
+	.\] 
+	Thus the column space (which is what $qr $ finds) remains the same after multiplying by it.
+	Hence we have
+	\[
+		W_{t+1} = qr\left((\eta _t x_tx_t^T W_t(I-\eta_t M)^{-1} + W_t)\right)
+	.\] 
+	As $\eta _t\to 0 $, the inverse approaches $2 $, so in first order in $\eta _t $,
+	\[
+		W_{t+1} = qr\left((\eta _t x_tx_t^T W_t + W_t)\right)
+	\] 
+	(we absorbed the $2 $ again).
+	This is what we wanted.
+\end{proof}
+
+Next we compute the Hessian and gradient noise covariance.
+As a remainder of what the latter is,
+
+\begin{defn}
+	The \textbf{gradient noise} is the difference in the gradient between the sample and true, e.g. $\xi_t \coloneqq  \grad L_A(x_t) - \grad L_A(\Sigma) $.
+
+	Its covariance is $S(A) = E[\xi_t \xi_t^T]$.
+\end{defn}
+
+\begin{thm}[Anderson's Formula]
+	\[
+		t \cdot E[| | \sin \Theta | | _F^2] \to \left[\frac{\lambda_i\lambda_j}{(\lambda_i-\lambda_j)^2}\right]
+	.\] 
+\end{thm}
+\begin{proof}
+	At the maximum of the loss landscape, $W = V $, the top $k $ eigenspace of $\Sigma $.
+	Here, the true gradient is 0, so we only have to compute $\grad L_A(x_t) = (1-VV^T) x x^T V $.
+	By using the basis in \autoref{rem:tanbasis}, we can see that $\xi_{ji} = x_jx_i $ for $i \le k < j $ as we are using the eigenbasis of $V $ (so $V$ is the identity with extra zeros).
+
+	Each $x_i $ is Gaussian with mean zero and variance $\lambda_i $, so in $E[\xi_t \xi_t^T] $, the entries are $x_{j}x_ix_{j'}x_{i'} $.
+	If any $j\ne j' $ or $i\ne i' $, then by independence we can factor the expectation and use the mean zero to get overall a zero in $(i,j,i',j') $.
+	Thus the only non-zero entries are $(i,j,i,j) $, which are $E[x_i^2x_j^2] = E[x_i^2] E[x_j]^2$.
+	The mean is zero, so by the variance formula $Var[X] = E[X^2] - E[X]^2 $, $E[x_i^2x_j^2] = \lambda_i \lambda_j $.
+	Hence $S(A)$ is diagonal with entries $\lambda_i\lambda_j $.
+
+	Next, we compute the Hessian at the optimal value of $W = V $:
+	\begin{align*}
+		\left.\frac{d}{dt} \nabla f_{V+t\Delta}\right|_{t=0} &=\left. 2 \frac{d}{dt}((I - (V+t\Delta) (V+t\Delta)^T)\Sigma (V+t\Delta))\right|_{t=0} \\
+		&=  2(\Sigma \Delta - \Delta V^T \Sigma V)
+	\end{align*}
+	We need to project onto the Grassmanian's tangent space, so we multiply by $I - V V^T $ (recalling that the tangent space at $W $ is the orthogonal complement to $W $) to get
+	\[
+		H f_V(\Delta) = (I - VV^T)(\Sigma \Delta - \Delta V^T \Sigma V)
+	.\] 
+	Since $\Delta\in T\Gr(n,k) $, $V^T\Delta = 0 $, giving us
+	\[
+		Hf_V \Delta = (I-VV^T)\Sigma\Delta - \Delta V^T \Sigma V
+	.\] 
+
+	Let $\Lambda $ be the diagonal matrix of ordered eigenvalues of $\Sigma $, $\Lambda_{1} $ be the top $k $-eigenvalues and $\Lambda_{2} $ be the rest (i.e. $\Lambda = \Lambda_{1} \oplus \Lambda_{2} $).
+	Also note that because $V^T \Delta = 0 $, $\Delta = V_{\perp}X $ for some matrix $X $.
+	Recall that $V $ had columns equal to the eigenvectors of $\Sigma $, so $\Sigma V_{\perp} = V_{\perp} \Lambda_{2}$ and $V^T \Sigma V = \Lambda_{1} $.
+	Doing these substitutions and using $V^T V_{\perp} =0 $, we get
+	\[
+		Hf_V \Delta = V_{\perp}(\Lambda_{2}X - X\Lambda_{1})
+	.\] 
+	Entry-wise, this multiplies each $X_{ij} $ with $i \le k < j $ by $\lambda_i - \lambda_j $.
+
+	Thus the Anderson matrix $A = H^{-1} Q H ^{-1} $ is
+	\[
+		A_{(ij),(ij)} = \frac{\lambda_i\lambda_j}{(\lambda_i-\lambda_j)^2}
+	.\] 
+	As this is the error term from the Taylor series around $W^\ast = V $,
+	\[
+		t \cdot E[| | \sin \Theta | | _F^2] \to \left[\frac{\lambda_i\lambda_j}{(\lambda_i-\lambda_j)^2}\right]
+	\] 
+	as desired.
+\end{proof}
+
+\section{Experiments}
+
+\begin{figure}[ht]
+	\centering
+	\includegraphics[width=.7\textwidth]{diff techniques}
+\end{figure}
+
+\end{document}
