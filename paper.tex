@@ -177,7 +177,43 @@ As a remainder of what the latter is,
 	as desired.
 \end{proof}
 
-\section{Experiments}
+\section{Loss Landscape}
+
+% taxonomy of singularities
+% focus on schubert divisors 
+	% conditions on entering from a generic initialization
+	% rank drops in training
+	% escaping them (recovery)
+	% controlling the rank drop time (speed up or delay)
+	% connect to arbitrarily many reversals? result 12, 13, 19? - what does irreversibility mean here
+% see what Allen Zhu Lin say about this
+\iffalse
+	1. Quadratic growth is global. 1
+2 δ ∥ sin Θ∥2
+F ≤ f ∗ − f ≤ 1
+2 (λ1 − λn)∥ sin Θ∥2
+F everywhere,
+saddles included. So by itself it proves nothing about convergence.
+2. Polyak–Lojasiewicz is local and degrades. 1
+2 ∥ grad f ∥2 ≥ δ cos2 θk (f ∗ − f ). The
+constant vanishes on {θk = π/2}, which contains every saddle. Global PL is impossible
+on a compact manifold.
+3. Geodesic concavity is local only: it holds where sin2 θk ≤ δ/(λ1 + λk) (Alimisis and
+Vandereycken, Theorem 19), a neighbourhood of angular radius O(√δ). A geodesically
+convex function on a compact connected manifold is constant.
+4. No spurious optima. Critical points are the invariant subspaces; all except U are strict
+saddles (or the minimum) with escape curvature at least δ.
+5. What a proof needs. A local rate needs smoothness, local PL and a stay-in-region
+argument. A global rate cannot come from these with frozen constants: at a random start
+cos2 θk ≈ 1/(nk), which costs a factor n where the truth is log n. The sharp constant
+needs none of them: it needs the whole Hessian spectrum {λi − λj } at U , not the single
+number δ.
+\fi
+
+\section{Convergence}
+
+% compare diff steps, explain the gap
+% if allen zhu doesn't fit in previous section, put it here
 
 \begin{figure}[ht]
 	\centering
