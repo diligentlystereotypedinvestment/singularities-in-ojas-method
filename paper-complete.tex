@@ -1,19 +1,12 @@
 \documentclass[reqno]{amsart}
-\usepackage{amsmath,amssymb,graphicx,placeins}
-\usepackage[hidelinks]{hyperref}
-
-\newtheorem{thm}{Theorem}[section]
-\newtheorem{prop}[thm]{Proposition}
-\theoremstyle{definition}
-\newtheorem{defn}[thm]{Definition}
-\theoremstyle{remark}
-\newtheorem{rem}[thm]{Remark}
-\DeclareMathOperator{\Gr}{Gr}
-\DeclareMathOperator{\grad}{grad}
-\DeclareMathOperator{\tr}{tr}
+\input{preamble.tex}
+% \usepackage{tikz-cd}
+% \usepackage{quiver}
+\usepackage[style=alphabetic,backend=biber]{biblatex}
+\addbibresource{BIB.bib}
+\usepackage{placeins}
 \DeclareMathOperator{\col}{col}
 \DeclareMathOperator{\qr}{qr}
-\newcommand{\R}{\mathbb R}
 \newcommand{\E}{\mathbb E}
 \numberwithin{equation}{section}
 \setcounter{tocdepth}{1}
