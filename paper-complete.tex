@@ -1,0 +1,544 @@
+\documentclass[reqno]{amsart}
+\usepackage{amsmath,amssymb,graphicx,placeins}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{thm}{Theorem}[section]
+\newtheorem{prop}[thm]{Proposition}
+\theoremstyle{definition}
+\newtheorem{defn}[thm]{Definition}
+\theoremstyle{remark}
+\newtheorem{rem}[thm]{Remark}
+\DeclareMathOperator{\Gr}{Gr}
+\DeclareMathOperator{\grad}{grad}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\col}{col}
+\DeclareMathOperator{\qr}{qr}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\numberwithin{equation}{section}
+\setcounter{tocdepth}{1}
+
+\title{Oja's Method for Streaming PCA}
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{abstract}
+Oja's method estimates a principal subspace one sample at a time.
+We use the gradient of the captured variance on the Grassmannian to
+study how the iterate gains or loses overlap with the leading
+eigenspace. The population
+flow preserves the rank of this overlap. With samples drawn from a
+density and predetermined positive steps, an overlap missing \(c\)
+directions regains full rank in \(c\) steps almost surely. Its
+smallest singular value can still be close to zero. Near the optimum,
+the step size that matches the offline variance depends on the
+eigenvalue gap in each noisy direction. We show how averaging recovers
+the offline constant in the local model and compare both predictions
+in a Gaussian experiment.
+\end{abstract}
+
+\maketitle
+\tableofcontents
+
+\section{Introduction}
+
+Suppose we observe independent copies of a centered vector \(x\in\R^n\),
+one at a time. In streaming principal component analysis (PCA), we
+want the \(k\)-dimensional subspace that captures the most variance,
+where \(1\le k<n\). We could diagonalize the sample covariance after
+every observation. Oja's method keeps an \(n\times k\) matrix \(W_t\)
+with orthonormal columns. On
+receiving \(x_{t+1}\), it takes the step
+\begin{equation}\label{eq:oja}
+ W_{t+1}=\qr\bigl(W_t+\eta_{t+1}x_{t+1}x_{t+1}^T W_t\bigr).
+\end{equation}
+Here \(\eta_{t+1}>0\), and \(\qr\) returns the orthonormal factor of a
+thin QR decomposition. Each column gains a component along the sample
+in proportion to its inner product with that sample
+\cite{oja,allen-zhu}.
+
+Write \(\Sigma=\E[xx^T]\), with eigenvectors \(v_1,\ldots,v_n\) and
+eigenvalues \(\lambda_1\ge\cdots\ge\lambda_n\). Put
+\(V=(v_1,\ldots,v_k)\) and \(V_\perp=(v_{k+1},\ldots,v_n)\). When
+\(\delta=\lambda_k-\lambda_{k+1}>0\), the leading subspace is unique.
+If \(0\le\theta_1\le\cdots\le\theta_k\) are the principal angles
+between the two subspaces, then \(V^TW\) has singular values
+\(\cos\theta_1,\ldots,\cos\theta_k\). It loses rank exactly when
+\(\theta_k=\pi/2\). We measure subspace error by
+\begin{equation}\label{eq:error}
+ \|\sin\Theta(W,V)\|_F^2
+ =\sum_{i=1}^k\sin^2\theta_i=k-\|V^TW\|_F^2
+ =\|V_\perp^TW\|_F^2.
+\end{equation}
+\section{Background Results}
+
+The variance captured by \(W\) is \(\E\|W^Tx\|^2\). Rotating the
+columns of \(W\) preserves this quantity. This lets us work on the
+Grassmannian \(\Gr(n,k)\), the space of \(k\)-planes in \(\R^n\).
+
+\begin{prop}\label{prop:grass}
+ A \(k\)-plane is represented by its orthogonal projector \(Q=WW^T\),
+ or by an orthonormal frame \(W\) up to right multiplication by an
+ orthogonal \(k\times k\) matrix.
+\end{prop}
+\begin{proof}
+ The range of \(WW^T\) is the column space of \(W\). Any two
+ orthonormal bases of this space differ by an orthogonal change of
+ basis, and \(WO(WO)^T=WW^T\) for every \(O\in O(k)\).
+\end{proof}
+
+\begin{prop}[{\cite[Table 2.2]{edelman}}]\label{prop:tangent}
+ At a frame \(W\), the tangent space of \(\Gr(n,k)\) is represented by
+ the matrices \(H\in\R^{n\times k}\) satisfying \(W^TH=0\). In these
+ coordinates the metric is \(\langle H,K\rangle=\tr(H^TK)\).
+\end{prop}
+\begin{proof}
+ Differentiating \(W^TW=I\) along a curve of frames shows that
+ \(W^T\dot W\) is skew-symmetric. The part \(W(W^T\dot W)\) rotates
+ the basis within its plane. The remaining part \((I-WW^T)\dot W\)
+ moves the plane and is orthogonal to \(W\). Every such \(H\) occurs,
+ as one sees by orthonormalizing \(W+tH\).
+\end{proof}
+
+\begin{rem}\label{rem:tanbasis}
+ Choose coordinates in which the columns of \(W\) are the first \(k\)
+ basis vectors. Then \(W^TH=0\) says that the first \(k\) rows of \(H\)
+ vanish. The matrices with a single \(1\) in position \((j,i)\), for
+ \(i\le k<j\), form an orthonormal tangent basis. At \(W=V\) this
+ coordinate moves \(v_i\) toward \(v_j\).
+\end{rem}
+
+\begin{thm}\label{thm:gradient}
+ To first order in the step size, Oja's method is stochastic
+ Riemannian gradient ascent on \(L(Q)=\tr(Q\Sigma)\), with the factor
+ of two in the gradient absorbed into the step size.
+\end{thm}
+\begin{proof}
+ First we write \(Q=WW^T\) and use cyclicity of the trace to get
+ \(L(Q)=\tr(W^T\Sigma W)\). We can differentiate this expression at any
+ \(A\in\R^{n\times k}\). Since \(\Sigma\) is symmetric,
+ \[
+ \left.\frac{d}{dt}\tr\bigl((A+tH)^T\Sigma(A+tH)\bigr)\right|_{t=0}
+ =2\tr(H^T\Sigma A).
+ \]
+ Thus the ambient gradient is \(2\Sigma A\). To stay on the
+ Grassmannian, we project to the tangent space in
+ Proposition~\ref{prop:tangent}. At \(W\) this gives
+ \(\grad L(W)=2(I-WW^T)\Sigma W\).
+
+ For one sample put \(y=W^Tx\) and \(z=(I-WW^T)x\). Replacing
+ \(\Sigma\) by \(xx^T\) gives \(zy^T\) as an unbiased estimate of
+ \(\grad(L/2)(W)\). Before orthonormalizing, we can factor the sample
+ update as
+ \[
+ (I+\eta xx^T)W
+ =\left(W+\frac{\eta}{1+\eta\|y\|^2}zy^T\right)(I+\eta yy^T).
+ \]
+ The right factor is invertible, so the left factor spans the updated
+ plane. For a fixed sample its tangent displacement is
+ \(\eta zy^T+O(\eta^2)\). The denominator also tells us exactly how a
+ finite Oja step differs from taking the projected sample gradient.
+\end{proof}
+
+Next we compute the Hessian and the gradient noise covariance. We use
+\(L/2\) in both calculations so that the gradient has the normalization
+in \eqref{eq:oja}.
+
+\begin{defn}
+ The \emph{gradient noise} is the sample gradient minus its population
+ mean. Its covariance in an orthonormal tangent basis is
+ \(S(W)=\E[\xi\xi^T]\), where \(\xi\) lists the coordinates of the
+ gradient noise at \(W\).
+\end{defn}
+
+At \(V\) the population gradient vanishes. By
+Remark~\ref{rem:tanbasis}, the sample gradient has coordinates
+\(\xi_{ji}=x_jx_i\), where \(x_\ell=v_\ell^Tx\) and \(i\le k<j\).
+For Gaussian samples the coordinates \(x_\ell\) are independent and
+centered. Hence \(\E[x_jx_i x_{j'}x_{i'}]\) vanishes unless both
+indices agree. The diagonal entries of \(S(V)\) are
+\(\E[x_i^2]\E[x_j^2]=\lambda_i\lambda_j\).
+
+For the Hessian, write a tangent vector as \(H=V_\perp X\). Let
+\(\Lambda_1,\Lambda_2\) be the diagonal eigenvalue matrices on \(V\)
+and \(V_\perp\), respectively. Differentiating
+\((I-WW^T)\Sigma W\) at \(V\) and projecting back gives
+\[
+ (I-VV^T)\Sigma H-H(V^T\Sigma V)
+ =V_\perp(\Lambda_2 X-X\Lambda_1).
+\]
+Thus rotating \(v_i\) toward \(v_j\) has curvature
+\(-(\lambda_i-\lambda_j)\) for \(L/2\). This sign makes \(V\)
+attracting under ascent when \(\delta>0\).
+
+\begin{thm}[Anderson's formula, {\cite{anderson}}]\label{thm:anderson}
+ Let \(\widehat V_t\) span the leading \(k\) eigenvectors of
+ \(t^{-1}\sum_{s=1}^t x_sx_s^T\) for independent \(N(0,\Sigma)\)
+ samples in fixed dimension. If \(\delta>0\), then
+ \begin{equation}\label{eq:anderson}
+ \lim_{t\to\infty}t\,\E\|\sin\Theta(\widehat V_t,V)\|_F^2
+ =\sum_{i\le k<j}\frac{\lambda_i\lambda_j}
+                            {(\lambda_i-\lambda_j)^2}.
+ \end{equation}
+\end{thm}
+\begin{proof}
+ Write the sample covariance as \(\Sigma+E_t\). By the eigengap, its
+ leading plane is a smooth function of \(E_t\) near zero and can be
+ written as \(\col(V+V_\perp X)\). To first order, invariance of this
+ plane gives \(X\Lambda_1-\Lambda_2 X=V_\perp^T E_t V\).
+ Thus its coordinate in direction \((j,i)\) is
+ \(v_j^TE_t v_i/(\lambda_i-\lambda_j)+O(\|E_t\|_2^2)\).
+ The numerator is a sample mean of \(x_jx_i\), with variance
+ \(\lambda_i\lambda_j/t\). Thus \(t\) times the covariance of the
+ linear term is \(\mathcal H^{-1}S(V)\mathcal H^{-1}\), where
+ \(\mathcal H\) is the Hessian of \(L/2\) at \(V\).
+
+ The singular values of \(X\) are the tangents of the principal
+ angles, so the squared error agrees with \(\|X\|_F^2\) to second
+ order. For Gaussian data in fixed dimension
+ \(\E\|E_t\|_2^4=O(t^{-2})\). Inside the perturbation neighborhood the
+ expected cubic remainder is \(O(t^{-3/2})\). Outside it the error is
+ bounded by \(k\) and the event has probability \(O(t^{-2})\).
+ Summing the coordinate variances gives \eqref{eq:anderson}.
+\end{proof}
+
+\section{Loss Landscape}
+
+\subsection{Critical planes and eigenvalue ties}
+The gradient vanishes exactly when \(\Sigma W\) lies in \(\col(W)\).
+Thus the critical planes are the invariant subspaces of \(\Sigma\).
+If \(\delta>0\), every critical plane other than \(\col(V)\) contains
+an eigenvector \(v_j\) below the cutoff and misses an orthogonal
+eigenvector \(v_i\) above it, after choosing bases within any tied
+eigenspaces. Replacing \(v_j\) by
+\(\cos\theta\,v_j+\sin\theta\,v_i\) increases \(L\) by
+\((\lambda_i-\lambda_j)\sin^2\theta\). This gives a direction of
+ascent at every other critical plane.
+
+At a tie \(\lambda_k=\lambda_{k+1}=\mu\), a maximizing plane contains
+the entire eigenspace above \(\mu\) and fills its remaining dimensions
+from the \(\mu\)-eigenspace. Rotations among these tied directions
+have zero curvature. For a positive tie and Gaussian samples the
+gradient noise still has variance \(\mu^2\) in each direction that
+rotates an included tied eigenvector toward an omitted one.
+If only \(r<k\) eigenvalues are
+positive, any \(k-r\) kernel directions complete the range of
+\(\Sigma\) to a maximizing plane. There is an extra constraint on Oja's
+method in this case. Every sample is orthogonal to \(\ker\Sigma\)
+almost surely, since its variance there is zero. Each invertible
+matrix \(I+\eta xx^T\) and its inverse fix the kernel pointwise.
+Consequently \(\col(W_t)\cap\ker\Sigma=\col(W_0)\cap\ker\Sigma\)
+at every step.
+
+With a positive gap we can bound the loss everywhere. Choose principal
+vectors for the two planes. Each basis vector of \(W\) at a nonzero
+angle has the form \(w_\ell=c_\ell a_\ell+s_\ell b_\ell\), with
+\(a_\ell\) in the leading plane, \(b_\ell\) in its orthogonal
+complement, and \(c_\ell=\cos\theta_\ell\), \(s_\ell=\sin\theta_\ell\).
+Its contribution to \(L^\ast-L\), where \(L^\ast=\sum_{i\le k}\lambda_i\),
+is \(s_\ell^2 d_\ell\), with
+\(d_\ell=a_\ell^T\Sigma a_\ell-b_\ell^T\Sigma b_\ell\). The common
+directions contribute zero. Since \(\delta\le d_\ell\le\lambda_1-\lambda_n\),
+\begin{equation}\label{eq:growth}
+ \delta\|\sin\Theta\|_F^2\ \le\ L^\ast-L(Q)\
+ \le\ (\lambda_1-\lambda_n)\|\sin\Theta\|_F^2.
+\end{equation}
+The gradient has component \(2s_\ell c_\ell d_\ell\) in the direction
+that rotates \(w_\ell\) toward \(s_\ell a_\ell-c_\ell b_\ell\).
+These tangent directions are orthonormal, so summing their squared
+components gives the Polyak--{\L}ojasiewicz bound
+\[
+ \|\grad L(W)\|_F^2\ \ge\
+ 4\delta\cos^2\theta_k\,(L^\ast-L(Q)).
+\]
+The constant deteriorates as the largest angle approaches \(\pi/2\).
+For a line in \(\R^2\) this inequality is an equality, and
+\(L(\theta)=\lambda_1-\delta\sin^2\theta\) changes concavity at
+\(\pi/4\). For \(k\le n/2\), Alimisis and Vandereycken give the
+sufficient condition \(\sin^2\theta_k\le\delta/(\lambda_1+\lambda_k)\)
+for geodesic concavity near the maximum \cite[Thm.~A.1]{alimisis}.
+
+\subsection{When can the overlap lose rank?}
+Assume again that \(\delta>0\). The Schubert divisor relative to
+\(\col(V_\perp)\) consists of planes meeting \(\col(V_\perp)\) in at
+least one dimension. Equivalently, \(\det(V^TW)=0\). The corank
+of \(V^TW\) counts these dimensions. This loss of overlap can occur
+with a simple spectrum and a smooth objective. The iterate \(W\)
+itself has rank \(k\) throughout, since \(I+\eta xx^T\) is positive
+definite.
+
+First consider the population flow of \(L/2\). Factor
+\(e^{s\Sigma}W_0=W(s)R(s)\) by thin QR. Differentiating and
+projecting gives \((I-WW^T)\dot W=(I-WW^T)\Sigma W\), so the plane
+at time \(s\) is \(\col(e^{s\Sigma}W_0)\). Its top block before QR is
+\(e^{s\Lambda_1}V^TW_0\), so its rank stays fixed at every finite time.
+If \(V^TW_0\) is invertible, the plane is the graph over \(V\) of
+\begin{equation}\label{eq:flow}
+ X(s)=e^{s\Lambda_2}(V_\perp^TW_0)(V^TW_0)^{-1}e^{-s\Lambda_1}.
+\end{equation}
+Thus \(\tan\theta_k(s)=\|X(s)\|_2\le
+e^{-\delta s}\tan\theta_k(0)\). Starting on the divisor leaves at
+least one angle equal to \(\pi/2\) for the whole flow.
+
+\begin{prop}\label{prop:rank}
+ A single sample can change the rank of \(V^TW\) by at most one.
+ Suppose the samples have a density on \(\R^n\), and the positive step
+ size is chosen before drawing the sample. From full overlap rank,
+ Oja's method almost surely retains full overlap rank at every finite
+ iteration. From corank \(c>0\), it almost surely regains full rank
+ in \(c\) steps.
+\end{prop}
+\begin{proof}
+ Put \(A=V^TW\), \(u=V^Tx\), and \(y=W^Tx\). The new overlap,
+ before multiplication by the invertible QR factor, is
+ \(A+\eta uy^T\). This is a rank-one perturbation. If \(A\) is
+ invertible, its new determinant is a polynomial in \(x\) which is
+ nonzero at \(x=0\). Its zero set has measure zero. Conditioning on
+ the past and taking the union over finite iterations proves the
+ first probability statement.
+
+ If \(A\) is singular, \(u\) lies outside \(\col(A)\) and \(y\)
+ outside \(\col(A^T)\) almost surely. Each exception would put \(x\)
+ in a proper linear subspace. Choose \(b\in\ker A\) with
+ \(y^Tb\ne0\). The new image contains \(u\), by applying the update
+ to \(b\), and therefore contains the old image as well. Its rank
+ has increased by one. Applying this argument at each step gives
+ the second statement.
+\end{proof}
+
+A Gaussian initialization \(W_0=\qr(Z)\) has full overlap almost
+surely, since \(V^TZ\) is a square Gaussian matrix when the entries of
+\(Z\) are independent standard normals. To see how close a later step
+can come to the divisor, the determinant lemma gives
+\[
+ \det(A+\eta uy^T)=\det A\,(1+\eta y^TA^{-1}u).
+\]
+For a prescribed sample with \(y^TA^{-1}u<0\), choosing
+\(\eta=-1/(y^TA^{-1}u)\) cancels the overlap in one direction.
+For example, in \(\R^2\) take \(V=e_1\), \(W=(1,1)^T/\sqrt{2}\),
+and \(x=(1,-2)^T\). The cancelling step is \(\eta=1\), which sends
+\(W\) to the line through \(e_2\). If we fix this step in advance,
+a nonsingular Gaussian assigns positive probability to arbitrarily
+small neighborhoods of this sample. These give arbitrarily small
+overlap with \(e_1\).
+
+\subsection{Controlling the depth and time of recovery}
+The difference between the two steps in Theorem~\ref{thm:gradient}
+matters when the step size is large. Suppose we are at \(W=V\) and
+take one \emph{projected} gradient step with the batch covariance
+\(\widehat\Sigma=b^{-1}\sum_{\ell=1}^b x_\ell x_\ell^T\).
+Put \(G=(I-VV^T)\widehat\Sigma V\). Since
+\(V^TG=0\), an orthonormal basis for the new plane is
+\[
+ (V+\eta G)(I+\eta^2G^TG)^{-1/2}.
+\]
+If \(G\) has rank \(c\) and nonzero singular values \(s_1,\ldots,s_c\),
+the overlap has \(k-c\) singular values equal to one. The others are
+\((1+\eta^2s_\ell^2)^{-1/2}\). Thus we can choose when to take the
+step and make \(c\) cosines small by increasing \(\eta\).
+When \(b=c\le\min(k,n-k)\) and the samples are independent with a
+density, both their top and bottom coordinate blocks have column rank
+\(c\) almost surely. This gives \(G\) rank \(c\). At any finite \(\eta\)
+all the cosines are positive. Starting close to \(V\) also suffices
+for a deep drop. Measuring the updated cosines against \(V\) instead
+of the starting \(W\) changes each by at most
+\(\|VV^T-WW^T\|_2=\sin\theta_k\), by the singular-value perturbation
+bound. For the ordinary multiplicative step at \(V\), the top block
+before QR is \(I+\eta V^T\widehat\Sigma V\), which is positive
+definite for every \(\eta>0\).
+
+% The eigenvalue gaps and the minor calculation also appear in
+% results/singularities_of_oja_s_method_on_the_grassmannian.tex, Section 3.
+How long can a small cosine stay small? Under the population flow,
+the minors of the initial frame give a time scale for recovery. In
+the eigenbasis, the minor with row set \(I\) gains the factor
+\(\exp(s\sum_{i\in I}\lambda_i)\) before QR. Orthonormalizing
+multiplies every minor by the same determinant. If two minor magnitudes
+start in ratio \(\varepsilon^r\) and the smaller one has an eigenvalue
+sum larger by \(\gamma>0\), their magnitudes agree at time
+\((r/\gamma)\log(1/\varepsilon)\).
+
+For an explicit example in \(\Gr(4,2)\), start from the span of
+\(v_4+\varepsilon v_1\) and \(v_3+\varepsilon v_2\), with
+\(0<\varepsilon<1\). The columns evolve in orthogonal coordinate
+planes, so we can normalize them separately. For
+\((i,j)=(1,4),(2,3)\), the corresponding overlap cosine is
+\begin{equation}\label{eq:recovery}
+ \frac{\varepsilon e^{(\lambda_i-\lambda_j)s}}
+      {\sqrt{1+\varepsilon^2 e^{2(\lambda_i-\lambda_j)s}}}.
+\end{equation}
+It reaches \(1/\sqrt{2}\) at
+\(s=\log(1/\varepsilon)/(\lambda_i-\lambda_j)\). Decreasing the
+initial overlap delays recovery logarithmically. In
+Figure~\ref{fig:recovery} the two gaps are different enough that the
+plane first comes close to \(\operatorname{span}(v_1,v_3)\). Its
+second cosine is still small when its first is already close to one.
+
+\begin{figure}[!htbp]
+ \centering
+ \includegraphics[width=.94\linewidth]{figures/overlap-recovery.pdf}
+ \caption{The two singular values of \(V^TW(s)\) in the population
+ flow \eqref{eq:recovery}, with spectrum \((8,2.8,2.2,0.8)\) and
+ \(\varepsilon=10^{-3}\). The dots mark the times \(0.96\) and
+ \(11.51\) when the respective cosines reach \(1/\sqrt{2}\).
+ Both are positive throughout.}
+ \label{fig:recovery}
+\end{figure}
+\FloatBarrier
+
+\begin{rem}[Reversals as the step size varies]
+In the planar example of \cite[Apps.~A--B]{selection},
+the squared radius \(s=\|x\|^2\) takes values \(1,2,4\) with equal
+probability. Conditional on \(s\), the sample angle \(\phi\) has
+density \((1+b_s\cos 2\phi)/(2\pi)\), with
+\((b_1,b_2,b_4)=(2/3,-9/10,1/3)\). At stationarity the sign of
+\(\E[w_1^2-w_2^2]\) for a unit iterate \(w\) is the sign of
+\[
+ \sum_{s\in\{1,2,4\}}\frac{s b_s}{1+\eta s/2}.
+\]
+The sum changes sign at \(\eta=1/2\) and \(2\). The second axis
+receives more mean squared projection between these rates, and the
+first axis receives more on either side. With more radii the same
+construction allows any finite number of reversals. Each comparison
+is between stationary runs at different step sizes. At either
+switching rate the stationary line is uniform. The chain is
+irreversible because the joint law of two consecutive lines changes
+when their order is reversed \cite[App.~B]{selection}.
+\end{rem}
+
+\section{Convergence}
+
+The behavior near \(V\) explains the final accuracy of a run. A
+separate question is how many samples it takes to reach that region
+from a random start. Allen-Zhu and Li \cite[Thms.~1--2]{allen-zhu}
+treat this question for \(\|x_t\|_2\le1\), Gaussian initialization,
+and their prescribed step sizes. For fixed failure probability and
+\(\delta>0\), they obtain \(\|V_\perp^TW_t\|_F^2\le\varepsilon\)
+in order \((\sum_{i\le k}\lambda_i)(k+\varepsilon^{-1})/\delta^2\)
+samples up to logarithmic factors. The term involving \(k\) accounts
+for the initial phase. Their gap-free result bounds the sum of squared
+projections onto directions of eigenvalue at most \(\lambda_k-\rho\), for a chosen
+tolerance \(\rho>0\). This criterion still makes sense at a tie.
+
+\subsection{Ordinary and averaged steps}
+Return to the Gaussian model with \(\delta>0\). Consider one tangent
+coordinate near \(V\), and write \(h=\lambda_i-\lambda_j\) for the
+magnitude of its curvature and \(v=\lambda_i\lambda_j\) for its noise
+variance. With \(\eta_t=a/(t+t_0)\), the linearized update is
+\[
+ z_t=(1-h\eta_t)z_{t-1}+\eta_t\xi_t,\qquad
+ \E[\xi_t]=0,\quad \E[\xi_t^2]=v .
+\]
+Independence of the new noise gives
+\(\E[z_t^2]=(1-h\eta_t)^2\E[z_{t-1}^2]+\eta_t^2v\).
+Multiplying by \(t\), we get a recursion for \(m_t=t\,\E[z_t^2]\)
+with multiplier \(1-(2ah-1)/t+O(t^{-2})\) and additive term
+\(a^2v/t+O(t^{-2})\). For \(2ah>1\) the product of these multipliers
+tends to zero, and \(m_t\) tends to \(a^2v/(2ah-1)\).
+The excess over the corresponding term in Anderson's formula is
+\begin{equation}\label{eq:excess}
+ \frac{a^2v}{2ah-1}-\frac{v}{h^2}
+ =\frac{v(ah-1)^2}{h^2(2ah-1)}.
+\end{equation}
+For a direction with positive noise variance, this excess vanishes
+exactly when \(a=1/h\). Two distinct gaps therefore require different choices
+of \(a\). Summing the first term in \eqref{eq:excess} over the
+pairs gives the local prediction for ordinary Oja when \(2a\delta>1\).
+
+Averaging changes how the noise enters. For
+\(\eta_t=c/(t+t_0)^\alpha\), \(1/2<\alpha<1\), rearrange the
+linearized update as
+\[
+ h z_{t-1}=\xi_t+(z_{t-1}-z_t)/\eta_t .
+\]
+On summing, the last term contributes only boundary terms and a
+weighted sum involving \(1/\eta_{t+1}-1/\eta_t\).
+Since \(\E[z_t^2]=O(t^{-\alpha})\) in this recursion, their combined
+root mean square is \(O(t^{\alpha/2})=o(\sqrt t)\).
+The leading term in the average of \(t\) iterates is therefore
+\((ht)^{-1}\sum_{s=1}^t\xi_s\), of variance \(v/(th^2)\).
+This recovers Anderson's constant in the local model.
+Tripuraneni et al.\ \cite[Thm.~3]{averaging} give a manifold
+averaging result for streaming PCA under their local stability and
+noise assumptions.
+
+\subsection{A Gaussian comparison}
+Figure~\ref{fig:methods} compares the three estimators on the same
+Gaussian streams. The offline estimator diagonalizes the sample
+covariance. Ordinary Oja uses \(\eta_t=1/(t+20)\). The averaged run
+uses \(\eta_t=(t+20)^{-0.6}\) and takes the leading eigenspace of
+the mean of \(W_sW_s^T\) over steps \(\lfloor t/16\rfloor+1,\ldots,t\).
+Averaging projectors makes the answer independent of the choice of
+basis at each step.
+
+For the spectrum in the figure, the sum in \eqref{eq:anderson} is
+\(6.30\), and the ordinary-Oja prediction is \(9.04\). The averaged
+curve retains about \(15t/16\) noise terms. Scaling its error by \(t\)
+therefore gives the local prediction \((16/15)\cdot6.30\simeq6.72\).
+
+% The seed-0 experiment in ojas.py produced diff techniques.png.
+\begin{figure}[!htbp]
+ \centering
+ \includegraphics[width=\linewidth]{diff techniques.png}
+ \caption{Scaled squared principal-angle error, averaged over 500
+ independent Gaussian streams with \(n=10\), \(k=2\), and spectrum
+ \((4,2.5,1,0.9,0.8,0.7,0.6,0.5,0.4,0.3)\). Both Oja runs use the
+ same random orthonormal start in each stream. The horizontal lines
+ give the offline limit and the ordinary-Oja prediction.}
+ \label{fig:methods}
+\end{figure}
+\FloatBarrier
+
+At \(t=65{,}536\) the measured scaled errors were \(6.27\) for offline PCA, \(6.78\)
+for averaged Oja, and \(9.17\) for ordinary Oja. For a given starting
+angle, the smallest gap in \eqref{eq:flow} bounds the time needed
+to reach a prescribed accuracy. Once the iterate is close to \(V\), every
+noisy direction whose gap differs from \(1/a\) contributes to ordinary
+Oja's excess error in \eqref{eq:excess}.
+
+\begin{thebibliography}{TFBJ18}
+
+\bibitem[AV24]{alimisis}
+F.~Alimisis and B.~Vandereycken,
+\emph{Geodesic convexity of the symmetric eigenvalue problem and
+convergence of steepest descent}, J. Optim. Theory Appl. \textbf{203}
+(2024), \href{https://doi.org/10.1007/s10957-024-02538-8}{920--959}.
+
+\bibitem[AZL17]{allen-zhu}
+Z.~Allen-Zhu and Y.~Li,
+\emph{First efficient convergence for streaming \(k\)-PCA: a global,
+gap-free, and near-optimal rate}, IEEE Symposium on Foundations of
+Computer Science, 2017, 487--492.
+\href{https://arxiv.org/abs/1607.07837}{arXiv:1607.07837}.
+
+\bibitem[And63]{anderson}
+T.~W.~Anderson, \emph{Asymptotic theory for principal component
+analysis}, Ann. Math. Statist. \textbf{34} (1963),
+\href{https://doi.org/10.1214/aoms/1177704248}{122--148}.
+
+\bibitem[EAS98]{edelman}
+A.~Edelman, T.~A.~Arias, and S.~T.~Smith, \emph{The geometry of
+algorithms with orthogonality constraints}, SIAM J. Matrix Anal. Appl.
+\textbf{20} (1998),
+\href{https://doi.org/10.1137/S0895479895290954}{303--353}.
+
+\bibitem[Oja82]{oja}
+E.~Oja, \emph{Simplified neuron model as a principal component
+analyzer}, J. Math. Biol. \textbf{15} (1982),
+\href{https://doi.org/10.1007/BF00275687}{267--273}.
+
+\bibitem[TFBJ18]{averaging}
+N.~Tripuraneni, N.~Flammarion, F.~Bach, and M.~I.~Jordan,
+\emph{Averaging stochastic gradient descent on Riemannian manifolds},
+Proc. Mach. Learn. Res. \textbf{75} (2018),
+\href{https://proceedings.mlr.press/v75/tripuraneni18a.html}{650--687}.
+
+\bibitem[Sel26]{selection}
+\emph{Which direction does Oja's method select near an eigenvalue
+collision?} Project notes, 8 December 2026, Appendices A and B,
+\texttt{results/REPORT.md}.
+
+\end{thebibliography}
+\end{document}
