@@ -33,10 +33,10 @@ Finally, we demonstrate inducing singularities in the streaming process.
 Suppose we observe independent copies of a centered vector \(x\in\R^n\), one at a time.
 In streaming principal component analysis (PCA), we want the \(k\)-dimensional subspace that captures the most variance, where \(1\le k<n\), i.e. the top $k $-eigenspace of the covariance $\Sigma $.
 We could diagonalize the sample covariance after every observation, but diagonalization is expensive.
-Instead, Oja's method keeps an \(n\times k\) matrix \(W_t\) with orthonormal columns.
+Instead, Oja's method keeps an \(n\times k\) matrix \(Q_t\) with orthonormal columns.
 On receiving \(x_{t+1}\), it takes the step
 \begin{equation}\label{eq:oja}
- W_{t+1}=\qr\bigl(W_t+\eta_{t+1}x_{t+1}x_{t+1}^T W_t\bigr).
+ Q_{t+1}=\qr\bigl(Q_t+\eta_{t+1}x_{t+1}x_{t+1}^T Q_t\bigr).
 \end{equation}
 Here \(\eta_{t+1}>0\), and \(\qr\) returns the orthonormal factor of a thin QR decomposition.
 Each column gains a component along the sample in proportion to its inner product with that sample \cite{oja,allen-zhu}.
@@ -71,8 +71,8 @@ What happens in practice in this case is something the author wants to develop f
 The second is when $\Sigma $ has very low rank, in which case we see freezing, much like a frozen kernel learner from infinite width neural networks \cite{jacot2018ntk}.
 
 The third and richest are the Schubert divisors, which also contain the non-Morse singularities.
-These occur when $W_t $ has a column that is completely misaligned with $V $, the top $k $-eigenspace.
-In this case, the deterministic method of perturbing and projecting $W_t$ cannot change this fact, so Oja's method cannot deterministically converge.
+These occur when $Q_t $ has a column that is completely misaligned with $V $, the top $k $-eigenspace.
+In this case, the deterministic method of perturbing and projecting $Q_t$ cannot change this fact, so Oja's method cannot deterministically converge.
 The behavior of this (i.e. which direction the stochasticity prefers) is a direction to further pursue.
 
 But, this partly motivates the question of when entering a Schubert divisor actually occurs.
@@ -193,7 +193,6 @@ The issue of whether Oja's method will converge is one that \cite{allen-zhu} see
 	\item Prove a global convergence rate so the algorithm can start from a random initial point.
 \end{enumerate}
 
-%TODO make Q_t and W_t notations agree
 And they find methods to guarantee convergence in both an eigengap-gap-dependent and gap-free way (but with drawbacks to the latter).
 
 Let $\lambda_{1} \ge \cdots \ge \lambda_d \ge 0 $ be the eigenvalues of $\Sigma $.
@@ -428,7 +427,7 @@ The Allen-Zhu--Li curve falls from \(8.40\) at \(t=2^{16}\) to \(7.42\) at \(t=2
 % Figure~\ref{fig:methods} compares the three estimators on the same Gaussian streams.
 % The offline estimator diagonalizes the sample covariance.
 % Ordinary Oja uses \(\eta_t=1/(t+20)\).
-% The averaged run uses \(\eta_t=(t+20)^{-0.6}\) and takes the leading eigenspace of the mean of \(W_sW_s^T\) over steps \(\lfloor t/16\rfloor+1,\ldots,t\).
+% The averaged run uses \(\eta_t=(t+20)^{-0.6}\) and takes the leading eigenspace of the mean of \(Q_sQ_s^T\) over steps \(\lfloor t/16\rfloor+1,\ldots,t\).
 % Averaging projectors makes the answer independent of the choice of basis at each step.
 %
 % For the spectrum in the figure, the sum in \eqref{eq:anderson} is \(6.30\), and the ordinary-Oja prediction is \(9.04\).
@@ -482,18 +481,18 @@ Since $E[(x^Tu)^2]=u^T\Sigma u=0$, we have $x^Tu=0$ almost surely.
 Thus each sample update $I+\eta_t x_tx_t^T$ fixes the kernel pointwise.
 The update is invertible for $\eta_t\geq 0$, and QR preserves the resulting column space, so
 \[
-    \operatorname{span}(W_{t+1})\cap\ker\Sigma
-    =\operatorname{span}(W_t)\cap\ker\Sigma .
+    \operatorname{span}(Q_{t+1})\cap\ker\Sigma
+    =\operatorname{span}(Q_t)\cap\ker\Sigma .
 \]
 Hence the kernel directions present at initialization are frozen even though the loss is flat as we vary $K$.
 
 \paragraph{Schubert singularity}\label{sec:3}
 
-Looking at the deterministic version of Oja's formula, $W_{t+1} = \qr(W_t + \eta _t \Sigma W_t)$, note that if $W_t $ has any column vector contained completely in $V_\perp $, then because $V_{\perp} $ is $\Sigma $ invariant, $W_t $ can never converge to $V $.
+Looking at the deterministic version of Oja's formula, $Q_{t+1} = \qr(Q_t + \eta _t \Sigma Q_t)$, note that if $Q_t $ has any column vector contained completely in $V_\perp $, then because $V_{\perp} $ is $\Sigma $ invariant, $Q_t $ can never converge to $V $.
 Equivalently, if $V^TW $ drops rank, then deterministically, Oja's method doesn't converge to the right answer.
 The condition for $V^TW $ to drop rank is $\det V^T W = 0 $, and this locus is the Schubert divisor from algebraic geometry.
 And furthermore, we can stratify the Schubert divisor by how much it drops in corank, $\mathcal{D}_n \subseteq \mathcal{D}_{n-1} \subseteq \cdots \subseteq \mathcal{D}_1 $.
-This forms the boundary of the convergence basin, and the only force that could drive $W_t $ out of it is the stochastic part.
+This forms the boundary of the convergence basin, and the only force that could drive $Q_t $ out of it is the stochastic part.
 
 \begin{rem}
 	This kind of singularity is not a non-Morse one, rather being called a singularity because of algebraic geometry.
@@ -544,8 +543,8 @@ This forms the boundary of the convergence basin, and the only force that could 
 % The overlap matrix $V^TW$ gives the coordinates of the projection of $W$ onto this plane.
 % If its rank is $k-c$, then exactly $c$ independent directions in $\operatorname{span}(W)$ are orthogonal to the top $k$-plane.
 % The locus $\det(V^TW)=0$ is the Schubert divisor, and grouping its planes by $c$ gives its strata.
-% To see why this rank matters, recall that the population flow takes the column space of $W_0$ to that of $e^{t\Sigma}W_0$, after rescaling time.
-% Since $V^Te^{t\Sigma}W_0=e^{t\Lambda_1}V^TW_0$, the overlap rank stays constant along the flow.
+% To see why this rank matters, recall that the population flow takes the column space of $Q_0$ to that of $e^{t\Sigma}Q_0$, after rescaling time.
+% Since $V^Te^{t\Sigma}Q_0=e^{t\Lambda_1}V^TQ_0$, the overlap rank stays constant along the flow.
 % The divisor thus forms the boundary of the basin of the top plane.
 % Near an invariant saddle on this boundary, a small component along a missing eigenvector $v_i$ grows relative to an included lower eigenvector $v_j$ by a factor $e^{t(\lambda_i-\lambda_j)}$.
 % This gives the mechanism for escape when a perturbation supplies the missing overlap.
@@ -577,99 +576,99 @@ In addition, it might be helpful in creating techniques to push away from the Sc
 \end{proof}
 
 \begin{prop}[Blind spike]\label{prop:spike}
-	We can blind spike $W_t$ into a neighbourhood of $\mathcal{D}_c$ without disturbing the other $k-c$ directions.
-	Let $\varepsilon\coloneqq\sin\theta_k(W_t,V)$.
+	We can blind spike $Q_t$ into a neighbourhood of $\mathcal{D}_c$ without disturbing the other $k-c$ directions.
+	Let $\varepsilon\coloneqq\sin\theta_k(Q_t,V)$.
 	Draw $c\in \{1, \ldots , \min(k,d-k)\}$ i.i.d.\ samples $x_{1}, \ldots ,x_c $ from a distribution with a density on $\R^d$.
 	Let $\hat{A}_t = \frac{1}{c}\sum_{m=1}^c x_mx_m^T$, fix $\eta_{spike}>0$ in advance, and take a large tangential step
 	\[
-		W_{t+1} = \qr(W_t +\eta _{spike}G_t), \qquad G_t \coloneqq (I_d - W_tW_t^T)\hat{A}_t W_t
+		Q_{t+1} = \qr(Q_t +\eta _{spike}G_t), \qquad G_t \coloneqq (I_d - Q_tQ_t^T)\hat{A}_t Q_t
 	.\]
 	Then almost surely $\rank G_t=c$, and with $s_c\coloneqq\sigma_c(G_t)>0$,
 	\begin{enumerate}
-		\item the top $k-c$ singular values survive: $\sigma_j(V^TW_{t+1})\ge\sqrt{1-\varepsilon^2}$ for $j\le k-c$;
-		\item the bottom $c$ singular values drop: $\sigma_j(V^TW_{t+1})\le\varepsilon+\bigl(1+\eta_{spike}^2s_c^2\bigr)^{-1/2}$ for $j>k-c$;
-		\item if $W_t\notin\mathcal D_1$, then $W_{t+1}\notin\mathcal D_1$.
+		\item the top $k-c$ singular values survive: $\sigma_j(V^TQ_{t+1})\ge\sqrt{1-\varepsilon^2}$ for $j\le k-c$;
+		\item the bottom $c$ singular values drop: $\sigma_j(V^TQ_{t+1})\le\varepsilon+\bigl(1+\eta_{spike}^2s_c^2\bigr)^{-1/2}$ for $j>k-c$;
+		\item if $Q_t\notin\mathcal D_1$, then $Q_{t+1}\notin\mathcal D_1$.
 	\end{enumerate}
-	So when $W_t$ has nearly converged ($\varepsilon\ll1$) and $\eta_{spike}s_c\gg1$, the $c$ smallest cosines of $W_{t+1}$ are close to $0$, while the other $k-c$ are still close to $1$.
+	So when $Q_t$ has nearly converged ($\varepsilon\ll1$) and $\eta_{spike}s_c\gg1$, the $c$ smallest cosines of $Q_{t+1}$ are close to $0$, while the other $k-c$ are still close to $1$.
 	By (c), a blind step lands near $\mathcal D_c$ but almost surely never on it.
 \end{prop}
 \begin{proof}
-	Write $W=W_t$, $G=G_t$, $\eta=\eta_{spike}$, and $X=(x_1,\ldots,x_c)$, so that $G=\frac1c\bigl((I-WW^T)X\bigr)\bigl(X^TW\bigr)$.
-	The $d\times c$ factor $(I-WW^T)X$ has rank $c$ unless $X$ lies in a proper algebraic subset; such a subset exists because $c\le d-k$.
-	Likewise the $c\times k$ factor $X^TW$ has rank $c$ unless $X$ lies in a proper algebraic subset, because $c\le k$.
+	Write $Q=Q_t$, $G=G_t$, $\eta=\eta_{spike}$, and $X=(x_1,\ldots,x_c)$, so that $G=\frac1c\bigl((I-QQ^T)X\bigr)\bigl(X^TQ\bigr)$.
+	The $d\times c$ factor $(I-QQ^T)X$ has rank $c$ unless $X$ lies in a proper algebraic subset; such a subset exists because $c\le d-k$.
+	Likewise the $c\times k$ factor $X^TQ$ has rank $c$ unless $X$ lies in a proper algebraic subset, because $c\le k$.
 	These sets have measure zero, so almost surely $G$ is a product of a full-column-rank matrix and a full-row-rank matrix, and $\rank G=c$.
-	Also $W^TG=0$, because we projected.
+	Also $Q^TG=0$, because we projected.
 
-	Take a thin SVD $G=USR^T$, where $U\in\R^{d\times c}$ and $R\in\R^{k\times c}$ have orthonormal columns and $S=\diag(s_1,\ldots,s_c)$ with $s_1\ge\cdots\ge s_c>0$.
-	Then $U=GRS^{-1}$, so $W^TU=0$.
-	Complete $R$ to an orthogonal matrix $(R_\perp,R)$.
-	Since $GR_\perp=0$,
+	Take a thin SVD $G=USN^T$, where $U\in\R^{d\times c}$ and $N\in\R^{k\times c}$ have orthonormal columns and $S=\diag(s_1,\ldots,s_c)$ with $s_1\ge\cdots\ge s_c>0$.
+	Then $U=GNS^{-1}$, so $Q^TU=0$.
+	Complete $N$ to an orthogonal matrix $(N_\perp,N)$.
+	Since $GN_\perp=0$,
 	\[
-		(W+\eta G)(R_\perp,R)=\bigl(WR_\perp,\ WR+\eta US\bigr).
+		(Q+\eta G)(N_\perp,N)=\bigl(QN_\perp,\ QN+\eta US\bigr).
 	\]
-	Using $W^TU=0$ and $R_\perp^TR=0$, the two blocks are orthogonal, and $(WR+\eta US)^T(WR+\eta US)=I+\eta^2S^2$.
+	Using $Q^TU=0$ and $N_\perp^TN=0$, the two blocks are orthogonal, and $(QN+\eta US)^T(QN+\eta US)=I+\eta^2S^2$.
 	Hence
 	\[
-		M\coloneqq\bigl(WR_\perp,\ B\bigr),\qquad B\coloneqq(WR+\eta US)(I+\eta^2S^2)^{-1/2},
+		M\coloneqq\bigl(QN_\perp,\ B\bigr),\qquad B\coloneqq(QN+\eta US)(I+\eta^2S^2)^{-1/2},
 	\]
-	has orthonormal columns and the same column space as $W+\eta G$.
-	The singular values of $V^TW_{t+1}$ depend only on this column space, so we may compute them from $V^TM$.
-	The first block is the plane $\col(WR_\perp)=W\ker G$, which the step leaves fixed pointwise.
+	has orthonormal columns and the same column space as $Q+\eta G$.
+	The singular values of $V^TQ_{t+1}$ depend only on this column space, so we may compute them from $V^TM$.
+	The first block is the plane $\col(QN_\perp)=Q\ker G$, which the step leaves fixed pointwise.
 
 	For (a), take a unit vector $z\in\R^{k-c}$.
-	Then $\|V^TWR_\perp z\|\ge\sigma_k(V^TW)\|R_\perp z\|=\cos\theta_k(W,V)=\sqrt{1-\varepsilon^2}$, so every singular value of $V^TWR_\perp$ is at least $\sqrt{1-\varepsilon^2}$.
-	Appending columns cannot decrease singular values, so $\sigma_j(V^TM)\ge\sigma_j(V^TWR_\perp)\ge\sqrt{1-\varepsilon^2}$ for $j\le k-c$.
+	Then $\|V^TQN_\perp z\|\ge\sigma_k(V^TQ)\|N_\perp z\|=\cos\theta_k(Q,V)=\sqrt{1-\varepsilon^2}$, so every singular value of $V^TQN_\perp$ is at least $\sqrt{1-\varepsilon^2}$.
+	Appending columns cannot decrease singular values, so $\sigma_j(V^TM)\ge\sigma_j(V^TQN_\perp)\ge\sqrt{1-\varepsilon^2}$ for $j\le k-c$.
 
-	For (b), the matrix $(V^TWR_\perp,0)$ has rank at most $k-c$.
+	For (b), the matrix $(V^TQN_\perp,0)$ has rank at most $k-c$.
 	Weyl's inequality gives, for $j>k-c$,
 	\[
-		\sigma_j(V^TM)\le\sigma_{k-c+1}(V^TWR_\perp,0)+\|V^TB\|_2=\|V^TB\|_2.
+		\sigma_j(V^TM)\le\sigma_{k-c+1}(V^TQN_\perp,0)+\|V^TB\|_2=\|V^TB\|_2.
 	\]
-	The nonzero singular values of $V^T(I-WW^T)$ are $\sin\theta_1,\ldots,\sin\theta_k$, since $V^T(I-WW^T)V=I-(V^TW)(V^TW)^T$.
-	Because $U=(I-WW^T)U$, this gives $\|V^TU\|_2\le\sin\theta_k=\varepsilon$.
+	The nonzero singular values of $V^T(I-QQ^T)$ are $\sin\theta_1,\ldots,\sin\theta_k$, since $V^T(I-QQ^T)V=I-(V^TQ)(V^TQ)^T$.
+	Because $U=(I-QQ^T)U$, this gives $\|V^TU\|_2\le\sin\theta_k=\varepsilon$.
 	Since $\eta s/\sqrt{1+\eta^2s^2}\le1$ for every $s$,
 	\[
 		\|V^TB\|_2\le\bigl\|(I+\eta^2S^2)^{-1/2}\bigr\|_2+\|V^TU\|_2\,\bigl\|\eta S(I+\eta^2S^2)^{-1/2}\bigr\|_2\le\bigl(1+\eta^2s_c^2\bigr)^{-1/2}+\varepsilon.
 	\]
 
-	For (c), $\det\bigl(V^T(W+\eta G)\bigr)$ is a polynomial in $X$, because $\eta$ was fixed before sampling.
-	At $X=0$ it equals $\det(V^TW)\ne0$.
+	For (c), $\det\bigl(V^T(Q+\eta G)\bigr)$ is a polynomial in $X$, because $\eta$ was fixed before sampling.
+	At $X=0$ it equals $\det(V^TQ)\ne0$.
 	So its zero set has measure zero, and QR does not change the overlap rank, as in \cref{prop:rank}.
 \end{proof}
 
 \begin{rem}
-	The bound in (b) is essentially tight, and the step is collateral free in the sense that the $(k-c)$-plane $W_t\ker G_t$ does not move at all.
+	The bound in (b) is essentially tight, and the step is collateral free in the sense that the $(k-c)$-plane $Q_t\ker G_t$ does not move at all.
 	Landing exactly on the divisor needs more than a blind step.
-	If $\eta$ may depend on the samples and on $V$, then $\det(V^TW_t+\eta V^TG_t)$ is a polynomial in $\eta$ of degree at most $c$, and a positive root gives corank at least one (the cancelling step below).
-	Corank $c\ge2$ in one step would need $(V^TW_t)^{-1}V^TG_t$ to have a nonzero eigenvalue with a $c$-dimensional eigenspace, which fails generically.
+	If $\eta$ may depend on the samples and on $V$, then $\det(V^TQ_t+\eta V^TG_t)$ is a polynomial in $\eta$ of degree at most $c$, and a positive root gives corank at least one (the cancelling step below).
+	Corank $c\ge2$ in one step would need $(V^TQ_t)^{-1}V^TG_t$ to have a nonzero eigenvalue with a $c$-dimensional eigenspace, which fails generically.
 \end{rem}
 
 The success of this technique is due to the failure to guarantee $1 - \eta _t a_t \ge 0 $ from the paragraph above \autoref{steps}:
 
 \begin{prop}\label{prop:spike-allen}
 	In the setting of \cref{prop:spike}, assume \(\gap>0\) and \(\|x_m\|_2\le1\).
-	Let \(L=W_t(V^TW_t)^{-1}\), \(S=Z^TL\), and \(s=\|S\|_2\), and put \(a=\|X^TL\|_2/\sqrt c\), where \(X=(x_1,\ldots,x_c)\).
+	Let \(L=Q_t(V^TQ_t)^{-1}\), \(S=Z^TL\), and \(s=\|S\|_2\), and put \(a=\|X^TL\|_2/\sqrt c\), where \(X=(x_1,\ldots,x_c)\).
 	For \(c=1\), \(a\) is \(a_t\) evaluated at the spike sample.
-	If \(\tan\theta_k(W_{t+1},V)\ge T>s\), then
+	If \(\tan\theta_k(Q_{t+1},V)\ge T>s\), then
 	\[
 		\eta_{spike}\,a\ge\frac{T-s}{1+sT}.
 	\]
 	In particular, if \(s<1\) and \(T>\frac{1+s}{1-s}\), then \(1-\eta_{spike}a<0\).
 \end{prop}
 \begin{proof}
-	Write \(W=W_t\), \(\eta=\eta_{spike}\), \(B=V^TW\), and \(\Pi=I-WW^T\).
-	Since \(L^TL=I+S^TS\) and \(V^TL=I\), the matrix \(L(I+S^TS)^{-1/2}\) is an orthonormal basis of \(\col W\) whose overlap with \(V\) is \((I+S^TS)^{-1/2}\).
-	Hence the singular values of \(S\) are \(\tan\theta_i(W,V)\), and \(s=\tan\theta_k(W,V)\).
+	Write \(Q=Q_t\), \(\eta=\eta_{spike}\), \(B=V^TQ\), and \(\Pi=I-QQ^T\).
+	Since \(L^TL=I+S^TS\) and \(V^TL=I\), the matrix \(L(I+S^TS)^{-1/2}\) is an orthonormal basis of \(\col Q\) whose overlap with \(V\) is \((I+S^TS)^{-1/2}\).
+	Hence the singular values of \(S\) are \(\tan\theta_i(Q,V)\), and \(s=\tan\theta_k(Q,V)\).
 
-	The spike is a step of Allen-Zhu--Li's product with the factor \(I+\eta\,\Pi\hat A_t\) in place of \(I+\eta x_tx_t^T\), since \(W+\eta G_t=(I+\eta\,\Pi\hat A_t)W\).
+	The spike is a step of Allen-Zhu--Li's product with the factor \(I+\eta\,\Pi\hat A_t\) in place of \(I+\eta x_tx_t^T\), since \(Q+\eta G_t=(I+\eta\,\Pi\hat A_t)Q\).
 	Put \(\tilde U=V^T\Pi X\), \(\tilde W=Z^T\Pi X\), and \(Y=X^TL/c\).
-	Then \((W+\eta G_t)B^{-1}=L+\eta\,\Pi XY\), whose \(V\)- and \(Z\)-coordinates are \(I+\eta\tilde UY\) and \(S+\eta\tilde WY\).
+	Then \((Q+\eta G_t)B^{-1}=L+\eta\,\Pi XY\), whose \(V\)- and \(Z\)-coordinates are \(I+\eta\tilde UY\) and \(S+\eta\tilde WY\).
 	Since \(\Pi L=0\) and \(L=V+ZS\), we have \(\tilde U=-S^T\tilde W\).
 	By the Woodbury identity, the analogue of the Sherman--Morrison step in the proof of the lemma above is
 	\[
 		S_{t+1}=(S+\eta\tilde WY)(I+\eta\tilde UY)^{-1}=S+\eta\,(I+SS^T)\,\tilde W\,\bigl(I_c-\eta\,YS^T\tilde W\bigr)^{-1}Y,
 	\]
-	and \(\det V^T(W+\eta G_t)=\det\bigl(I_c-\eta\,YS^T\tilde W\bigr)\det B\).
+	and \(\det V^T(Q+\eta G_t)=\det\bigl(I_c-\eta\,YS^T\tilde W\bigr)\det B\).
 
 	Since \(\|X\|_2\le\sqrt c\), we have \(\|Y\|_2\|\tilde W\|_2\le a\).
 	If \(\eta as<1\), a Neumann series bounds the inverse by \((1-\eta as)^{-1}\), so
@@ -687,7 +686,7 @@ The success of this technique is due to the failure to guarantee $1 - \eta _t a_
 	Because \(\tilde U=-S^T\tilde W\), its denominator is at least \(1-\eta as\).
 	At exact convergence (\(s=0\)), the denominator is \(1\) and \(S_{t+1}=\eta\tilde WY\), yet \(\tan\theta_k\) still grows linearly in \(\eta a\).
 	The denominator matters only once \(\eta\gtrsim1/(as)\).
-	If it vanishes, \(W_{t+1}\in\mathcal D_1\), which happens with probability zero by \cref{prop:spike}(c).
+	If it vanishes, \(Q_{t+1}\in\mathcal D_1\), which happens with probability zero by \cref{prop:spike}(c).
 	If it is negative, the step jumps over \(\mathcal D_1\).
 	This agrees with \cref{prop:spike}(b), since \(s_c\le\|G_t\|_2\le a\).
 \end{rem}
@@ -706,7 +705,7 @@ We then ran some simulations of corank drops and spiking into $\mathcal{D}_c $:
 	\caption{Ignore the middle diagram, that is a different spike I was testing}
 \end{figure}
 
-% A Gaussian initialization \(W_0=\qr(Z)\) has full overlap almost surely, since \(V^TZ\) is a square Gaussian matrix when the entries of \(Z\) are independent standard normals.
+% A Gaussian initialization \(Q_0=\qr(Z)\) has full overlap almost surely, since \(V^TZ\) is a square Gaussian matrix when the entries of \(Z\) are independent standard normals.
 % To see how close a later step can come to the divisor, the determinant lemma gives
 % \[
 %  \det(A+\eta uy^T)=\det A\,(1+\eta y^TA^{-1}u).
