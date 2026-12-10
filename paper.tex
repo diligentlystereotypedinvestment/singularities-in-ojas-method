@@ -220,6 +220,29 @@ number δ.
 % compare diff steps, explain the gap
 % if allen zhu doesn't fit in previous section, put it here
 
+The issue of whether Oja's method will converge is one that \cite{allen-zhu} seeks to answer, where they focus on three problems:
+
+\begin{enumerate}
+	\item Prove an efficient convergence rate that only logarithmically depends on the dimension $d $.
+	\item Prove a gap-free convergence rate that is independent of the eigengap.
+	\item Prove a global convergence rate so the algorithm can start from a random initial point.
+\end{enumerate}
+
+Let $p, \rho , \epsilon\in (0,1)$, and $\lambda_{1}, \ldots , \lambda_m $ be the eigenvalues of $\Sigma $ that are $> \lambda_k-\rho  $, and \(\widetilde O\) suppress logarithmic factors in $\frac{1}{p}, \frac{1}{\rho }, d $.
+They find that the setting of \(\|x_t\|_2\le1\), Gaussian initialization, and a specific step sizes scheme, convergence happens with probability at least $1-p$ in
+\[
+	\widetilde{O}(\frac{\sum_{i\le k+m}\lambda_i}{\rho ^2})
+\]
+samples after a warm-up phase.
+This is an efficient globally-convergent algorithm that is gap free.
+% Their gap-free result bounds the sum of squared projections onto directions of eigenvalue at most \(\lambda_k-\rho\), for a chosen tolerance \(\rho>0\).
+This section will begin by outlining their techniques for proving this result.
+
+First, they make two modifications to Oja's method.
+One is to show that $| |W ^T Q_t| |_F^2 $ gets arbitrarily small, where $W $ is the $n\times (n-k)$ matrix consisting of the eigenvectors with eigenvalue $< \lambda_k - \rho  $.
+This works because $| | Z^T Q_t| |_F^2 = \sum_j \sin ^2 \theta _j $ where the $\theta _j $ are the principal angles.
+And when $\rho  =0$, this is telling us that we can make $Q_t $ arbitrarily far from $V $, which is what regular Oja's method tells us.%TODO say that V is the max, the top k eigenspace
+Two is
 \begin{figure}[ht]
 	\centering
 	\includegraphics[width=.7\textwidth]{diff techniques}
